@@ -1,0 +1,17 @@
+.venv/
+.cache/
+*.py[cod]
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+web/next-env.d.ts
+*.log
+backend/data/official/
+*.pem
