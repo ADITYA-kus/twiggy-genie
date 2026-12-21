@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.routing import Route
 
+from app.api.chat import router as chat_router
 from app.api.commerce import router as commerce_router
 from app.api.identity import DB, CurrentUser, router
 from app.config import settings
@@ -28,6 +29,7 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(router)
 app.include_router(commerce_router)
+app.include_router(chat_router)
 app.router.routes.append(Route("/mcp", AuthenticatedMCP()))
 
 
@@ -53,7 +55,7 @@ async def health():
 @app.get("/readyz")
 async def ready(db: DB):
     try:
-        if await db.scalar(text("SELECT version_num FROM alembic_version")) == "0002":
+        if await db.scalar(text("SELECT version_num FROM alembic_version")) == "0003":
             return {"status": "ready"}
     except (SQLAlchemyError, OSError):
         pass

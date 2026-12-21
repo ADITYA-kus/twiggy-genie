@@ -65,8 +65,56 @@ class Catalogue(BaseModel):
     dishes: list[DishRow] = Field(min_length=1)
 
 
+def official(path: Path, csv_export=False):
+    """Map the v1 exports without changing IDs or trusting descriptive text."""
+
+    def rows(name):
+        if csv_export:
+            with (path / f"{name}.csv").open(encoding="utf-8-sig", newline="") as f:
+                return list(csv.DictReader(f))
+        return json.loads((path / f"{name}.json").read_text(encoding="utf-8-sig"))
+
+    restaurants = []
+    for r in rows("restaurants"):
+        opens, closes = r["open_hours"].split("-")
+        restaurants.append(
+            dict(
+                **{
+                    k: r[k]
+                    for k in ("id", "name", "city", "cuisine", "rating", "lat", "lng")
+                },
+                opens=opens,
+                closes=closes,
+                closed={"true": False, "false": True}[str(r["is_open"]).lower()],
+            )
+        )
+    dishes = []
+    for d in rows("dishes"):
+        allergens = d["allergens"]
+        if csv_export:
+            allergens = allergens.split(";") if allergens else []
+        dishes.append(
+            dict(
+                **{k: d[k] for k in ("id", "name", "restaurant_id", "price")},
+                allergens=allergens,
+                veg_class=d["veg_type"],
+                jain=d["jain_friendly"],
+                spice=d["spice_level"],
+                prep_min=d["prep_minutes"],
+            )
+        )
+    return Catalogue(restaurants=restaurants, dishes=dishes)
+
+
 def load(path: Path):
-    if path.is_dir():
+    if path.is_dir() and (path / "restaurants.json").exists():
+        data = official(path)
+        if data != official(path, csv_export=True):
+            raise ValueError("Official JSON and CSV disagree")
+        if len(data.restaurants) != 120 or len(data.dishes) != 3000:
+            raise ValueError("Incomplete v1 catalogue")
+        raw = data
+    elif path.is_dir():
         raw = {}
         for name in ("restaurants", "dishes"):
             with (path / f"{name}.csv").open(encoding="utf-8-sig", newline="") as f:

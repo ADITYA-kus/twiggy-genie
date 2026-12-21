@@ -25,6 +25,10 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://twiggy:${POSTGRES_PASSWORD}@db:5432/twiggy
       PUBLIC_ORIGIN: http://127.0.0.1:8010
+      MCP_INTERNAL_URL: http://127.0.0.1:8000/mcp
+      GENIE_MODEL: ${GENIE_MODEL:-}
+      GENIE_BASE_URL: ${GENIE_BASE_URL:-https://api.openai.com/v1}
+      GENIE_API_KEY: ${GENIE_API_KEY:-}
       SEED_FILE: data/demo.json
       LOCAL_COMMERCE_ROLE: "true"
     healthcheck:

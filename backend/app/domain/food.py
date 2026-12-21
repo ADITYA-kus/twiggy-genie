@@ -33,6 +33,7 @@ def canonical(items: list[str]) -> list[str]:
         "eggs": "egg",
         "cashews": "cashew",
         "tree nuts": "tree nut",
+        "tree_nut": "tree nut",
         "soybean": "soy",
         "almonds": "almond",
     }

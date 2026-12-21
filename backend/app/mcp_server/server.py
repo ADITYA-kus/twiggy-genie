@@ -219,7 +219,7 @@ class AuthenticatedMCP:
         user_id = None
         if scheme.lower() == "bearer":
             async with Session() as db:
-                user_id = await owner(db, raw, "eval")
+                user_id = await owner(db, raw, ("eval", "genie"))
         if not user_id:
             return await JSONResponse(
                 {"detail": "Bearer token required"},

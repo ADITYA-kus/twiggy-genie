@@ -34,7 +34,7 @@ flowchart LR
 | `backend/app/domain/` | Pure Python policy, money, ETA, order transitions and injectable clock |
 | `backend/app/services/` | Transactions for search, cart edits, previews, checkout, tracking and cancellation |
 | `backend/app/db/`, `backend/alembic/` | Async SQLAlchemy repositories, PostgreSQL constraints and Alembic migrations |
-| `backend/app/agent/` | Pydantic intent patches, turn handling, MCP client, approval and trace rendering |
+| `backend/app/genie/` | Pydantic intent changes, turn handling, MCP client, approval and trace rendering |
 | `backend/scripts/`, `backend/tests/`, `backend/evals/` | Catalogue importer, pytest suites, official intent runner and independent outcome checks |
 | `web/` | Next.js, TypeScript and Tailwind. Streaming chat, tool activity, cart, preview and tracking |
 
@@ -137,6 +137,10 @@ stateDiagram-v2
 **Trust boundary.** The server can verify the preview and challenge sequence. Genie can additionally check actual user messages against the current stage. An independent MCP client controls its own approval UI, so the server cannot prove that a human clicked yes there.
 
 ## 6. Genie and delivery
+
+**Runtime.** Revision `0003` adds `chats` and `chat_turns` with per-owner row policies. Each submitted message has a unique ID within the account. A short database transaction reserves the turn for 50 seconds. The worker has 35 seconds and a maximum of eight tool calls. It continues after a browser disconnect. A duplicate request returns 409 and the client reads the persisted history and latest cart. Only the 40 most recent turns are returned.
+
+The controller creates a two-minute bearer credential for the signed-in owner, stores its digest and removes it on exit. It connects to the same HTTP MCP route as external clients. A single optional OpenAI-compatible model can propose one validated `Change` per language turn. An empty model name selects the limited development parser. Exact approvals, declines, cart controls, tracking and cancellation follow deterministic paths. The UI receives a fresh approval handle per stage. The controller retains both MCP checkout identifiers. When a turn abandons a preview, the chat transaction revokes only that owner's matching quote before attempting any new edit.
 
 A turn begins with the authenticated profile, persisted request constraints, current cart and selected line. The model proposes a typed change. Merge only fields the user changed, validate them and retain all other limits. Store active restrictions with the cart so another client cannot accidentally discard them. An external client must communicate any extra constraints that exist only in its own conversation.
 

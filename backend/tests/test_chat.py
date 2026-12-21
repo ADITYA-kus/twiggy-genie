@@ -1,0 +1,178 @@
+import json
+from datetime import timedelta
+from uuid import uuid4
+
+import httpx
+import pytest
+from sqlalchemy import func, select
+
+from app.config import settings
+from app.db.models import Order, Preview, Token
+from app.db.session import Session
+from app.domain import commerce
+from app.genie import client
+from app.main import app
+
+pytestmark = pytest.mark.anyio
+HEADERS = {"origin": settings.public_origin, "x-twiggy": "web"}
+
+
+@pytest.fixture(autouse=True)
+async def internal_http(monkeypatch, api):
+    monkeypatch.setattr(settings, "genie_model", "")
+    monkeypatch.setattr(client, "transport", lambda: httpx.ASGITransport(app=app))
+    previous = api.cookies
+    api.cookies = httpx.Cookies()
+    try:
+        yield
+    finally:
+        api.cookies = previous
+
+
+async def signup(api, budget=300):
+    response = await api.post(
+        "/api/auth/signup",
+        headers=HEADERS,
+        json={
+            "email": f"{uuid4()}@example.com",
+            "password": str(uuid4()),
+            "profile": {
+                "city": "Bengaluru",
+                "address": "Test street",
+                "diet": "veg",
+                "budget": budget,
+                "allergens": [],
+            },
+        },
+    )
+    response.raise_for_status()
+
+
+async def send(api, text, approval=None, mid=None, status=200):
+    response = await api.post(
+        "/api/chat",
+        headers=HEADERS,
+        json={"message_id": mid or str(uuid4()), "text": text, "approval": approval},
+    )
+    assert response.status_code == status, response.text
+    if status != 200:
+        return None
+    events = [
+        (a[7:], json.loads(b[6:]))
+        for a, b in (e.splitlines() for e in response.text.strip().split("\n\n"))
+    ]
+    assert events[-1][0] == "done", events
+    return dict(events)["done"] | {
+        "cart": dict(events).get("cart"),
+        "tools": [d["name"] for k, d in events if k == "tool"],
+    }
+
+
+async def test_reload_edit_decline_and_isolation(api):
+    await signup(api, 500)
+    a = await send(api, "Order spicy veg under ₹300 in 30 minutes, no peanuts")
+    assert a["preview"]["total_inr"] == 180, a
+    b = (await api.get("/api/chat")).json()
+    assert b["preview"] == a["preview"] and len(b["turns"]) == 1
+    assert "confirmation_id" not in b["preview"]
+    c = await send(api, "yes, but make it two", b["preview"]["approval"])
+    assert c["outcome"] == "blocked" and c["cart"]["total_inr"] == 180
+    assert "place_order" not in c["tools"] and c["preview"] is None
+    d = await send(api, "yes, but swap the paneer for something milder")
+    assert d["preview"]["items"][0]["dish_id"] == "d3", d
+    e = await send(api, "make it two")
+    assert e["preview"]["total_inr"] == 240
+    assert e["preview"]["constraints"] == {
+        "under_inr": 300,
+        "budget": None,
+        "diet": "veg",
+        "max_eta_min": 30,
+        "allergens": ["peanut"],
+    }
+    key = e["preview"]["approval"]
+    assert (await send(api, "no", key))["outcome"] == "declined"
+    assert (await send(api, "yes"))["outcome"] == "blocked"
+    async with Session() as db:
+        assert not await db.scalar(
+            select(func.count()).select_from(Token).where(Token.kind == "genie")
+        )
+        assert not await db.scalar(
+            select(Preview).where(
+                Preview.quote["address"].as_string() == "Test street",
+                Preview.state == "active",
+            )
+        )
+    await signup(api)
+    fresh = (await api.get("/api/chat")).json()
+    assert not fresh["turns"] and not fresh["cart"]["items"]
+    await send(api, "yes", key, status=409)
+
+
+async def test_distinct_approvals_duplicate_message_and_cancel(api):
+    await signup(api, 3500)
+    a = await send(api, "order 12 kadai paneer")
+    assert a["preview"]["total_inr"] == 2160, a
+    key = a["preview"]["approval"]
+    mid = str(uuid4())
+    b = await send(api, "yes", key, mid)
+    assert b["outcome"] == "second" and b["preview"]["stage"] == 2
+    second = b["preview"]["approval"]
+    assert second != key
+    await send(api, "yes", second, mid, status=409)
+    await send(api, "yes", key, status=409)
+    async with Session() as db:
+        before = await db.scalar(select(func.count()).select_from(Order))
+    placed = await send(api, "haan, confirm", second)
+    assert placed["outcome"] == "placed" and not placed["cart"]["items"]
+    assert (await send(api, "track"))["order"]["status"] == "PLACED"
+    assert (await send(api, "cancel order"))["order"]["status"] == "CANCELLED"
+    async with Session() as db:
+        assert await db.scalar(select(func.count()).select_from(Order)) == before + 1
+
+
+async def test_options_ambiguous_edit_and_expiry(api, monkeypatch):
+    await signup(api, 500)
+    a = await send(api, "find paneer")
+    assert a["outcome"] == "options" and not a["cart"]["items"]
+    await send(api, "add d1")
+    await send(api, "add jeera rice")
+    b = await send(api, "make it two")
+    assert b["outcome"] == "clarify" and len(b["cart"]["items"]) == 2, b
+    c = await send(api, "rice")
+    assert c["preview"]["total_inr"] == 420
+    later = commerce.now() + timedelta(minutes=6)
+    monkeypatch.setattr(commerce, "now", lambda: later)
+    d = await send(api, "yes", c["preview"]["approval"])
+    assert d["outcome"] == "blocked" and d["preview"] is None
+    assert (await send(api, "remove d1"))["preview"]["total_inr"] == 240
+
+
+async def test_model_is_scoped_and_cannot_place(api, monkeypatch):
+    await signup(api)
+    monkeypatch.setattr(settings, "genie_model", "test-model")
+    called = []
+
+    async def mock_post(self, url, **kwargs):
+        body = kwargs["json"]
+        assert "Test street" not in str(body) and "cookie" not in str(body)
+        assert len(body["tools"]) == 1
+        name = "place_order" if called else "propose_change"
+        called.append(name)
+        fn = {
+            "name": name,
+            "arguments": json.dumps({"action": "add", "query": "paneer"}),
+        }
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"tool_calls": [{"function": fn}]}}]},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    # Send the outer request with .request to exercise the real ASGI app.
+    monkeypatch.setattr(api, "post", lambda path, **kw: api.request("POST", path, **kw))
+    a = await send(api, "order paneer under 300")
+    assert a["preview"]["constraints"]["under_inr"] == 300
+    b = await send(api, "yes but change it", a["preview"]["approval"])
+    assert b["outcome"] == "error" and b["tools"] == ["view_cart"]
+    assert called == ["propose_change", "place_order"]

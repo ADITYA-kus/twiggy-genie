@@ -38,7 +38,7 @@ async def throttle(request: Request):
     recent = attempts.setdefault(key, deque())
     while recent and recent[0] <= now - 60:
         recent.popleft()
-    if len(recent) >= (60 if key[1] == "/api/eval/token" else 15):
+    if len(recent) >= (60 if key[1] in {"/api/eval/token", "/api/chat"} else 15):
         raise HTTPException(
             429, "Please wait before trying again", headers={"Retry-After": "60"}
         )
@@ -81,7 +81,11 @@ def digest(token: str):
 
 def issue(db, user_id, kind):
     raw = secrets.token_urlsafe(32)
-    ttl = timedelta(hours=24 if kind == "eval" else 12)
+    ttl = {
+        "eval": timedelta(hours=24),
+        "session": timedelta(hours=12),
+        "genie": timedelta(minutes=2),
+    }[kind]
     db.add(
         Token(
             digest=digest(raw),
@@ -99,7 +103,7 @@ async def owner(db, raw, kind):
     return await db.scalar(
         select(Token.user_id).where(
             Token.digest == digest(raw),
-            Token.kind == kind,
+            Token.kind.in_(kind if isinstance(kind, tuple) else (kind,)),
             Token.expires_at > datetime.now(UTC),
         )
     )

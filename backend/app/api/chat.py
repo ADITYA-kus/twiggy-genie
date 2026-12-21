@@ -1,0 +1,187 @@
+"""Persist one active conversation per owner. Never hold a DB lock over HTTP."""
+
+import asyncio
+import json
+import logging
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import StreamingResponse
+from pydantic import Field
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
+
+from app.api.identity import CurrentUser, csrf, throttle
+from app.config import settings
+from app.db.models import Chat, ChatTurn, Preview, Profile
+from app.domain import commerce as rules
+from app.domain.commerce import Command
+from app.genie.client import connect
+from app.genie.controller import YES, Controller, public_state
+from app.genie.intent import normalized
+from app.services.commerce import transaction
+
+router = APIRouter(prefix="/api", tags=["Genie"])
+log = logging.getLogger(__name__)
+running = set()
+
+
+class Message(Command):
+    message_id: UUID
+    text: str = Field(min_length=1, max_length=600, pattern=r"\S")
+    approval: UUID | None = None
+
+
+@router.get("/chat")
+async def history(user_id: CurrentUser, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    async with transaction(user_id) as db:
+        chat = await db.get(Chat, user_id)
+        state = chat.state.copy() if chat else {}
+        turns = list(
+            await db.scalars(
+                select(ChatTurn)
+                .where(ChatTurn.user_id == user_id)
+                .order_by(ChatTurn.created_at.desc())
+                .limit(40)
+            )
+        )
+        if quote := state.get("quote"):
+            stored = await db.get(Preview, UUID(quote["confirmation_id"]))
+            profile = await db.get(Profile, user_id)
+            if (
+                not stored
+                or stored.state != "active"
+                or stored.expires_at <= rules.now()
+                or stored.profile_revision != profile.revision
+            ):
+                state.pop("quote")
+        busy = bool(chat and chat.active and chat.lease_until > datetime.now(UTC))
+    async with asyncio.timeout(12), connect(user_id) as session:
+        result = await session.call_tool("view_cart", {})
+        if result.isError:
+            raise HTTPException(503, "Cart unavailable")
+    return public_state(state) | {
+        "model": settings.genie_model or "Local rules",
+        "cart": result.structuredContent,
+        "busy": busy,
+        "turns": [
+            {"text": t.question, "answer": t.answer, "trace": t.trace}
+            for t in reversed(turns)
+        ],
+    }
+
+
+async def claim(user_id, message):
+    async with transaction(user_id) as db:
+        await db.execute(insert(Chat).values(user_id=user_id).on_conflict_do_nothing())
+        chat = await db.get(Chat, user_id, with_for_update=True)
+        now = datetime.now(UTC)
+        if await db.get(ChatTurn, (user_id, message.message_id)):
+            raise HTTPException(
+                409, "Message already received. Refreshing the conversation."
+            )
+        if chat.active and chat.lease_until > now:
+            raise HTTPException(409, "Another turn is in progress.")
+        profile = await db.get(Profile, user_id)
+        state = chat.state.copy()
+        quote = state.get("quote")
+        if message.approval and str(message.approval) != (quote or {}).get("approval"):
+            raise HTTPException(
+                409, "That preview changed. Please review the current cart."
+            )
+        if quote and (normalized(message.text) not in YES or not message.approval):
+            # Withdraw only this conversation's approval, including on failed edits.
+            await db.execute(
+                update(Preview)
+                .where(
+                    Preview.user_id == user_id,
+                    Preview.id == UUID(quote["confirmation_id"]),
+                    Preview.state == "active",
+                )
+                .values(state="stale")
+            )
+            state.pop("quote")
+        chat.state = {k: v for k, v in state.items() if k != "quote"}
+        chat.active = message.message_id
+        chat.lease_until = now + timedelta(seconds=50)
+        db.add(
+            ChatTurn(
+                user_id=user_id,
+                message_id=message.message_id,
+                created_at=now,
+                question=message.text,
+            )
+        )
+        return state, {
+            "city": profile.city,
+            "diet": profile.diet,
+            "allergens": profile.allergens,
+            "budget": profile.budget_paise / 100,
+        }
+
+
+async def finish(user_id, message, agent, answer):
+    async with transaction(user_id) as db:
+        chat = await db.get(Chat, user_id, with_for_update=True)
+        if chat.active != message.message_id:
+            raise RuntimeError("Turn lease lost")
+        chat.state = agent.state
+        chat.active = None
+        chat.lease_until = None
+        turn = await db.get(ChatTurn, (user_id, message.message_id))
+        turn.answer = answer
+        turn.trace = agent.trace
+
+
+async def process(user_id, message, agent, queue):
+    try:
+        try:
+            async with asyncio.timeout(35), connect(user_id) as session:
+                answer = await agent.run(session, message)
+        except Exception as exc:  # noqa: BLE001 - SDK task groups wrap provider errors
+            # Provider errors can contain request data. Never log the body or auth.
+            log.warning("Genie turn interrupted (%s)", type(exc).__name__)
+            agent.state.pop("quote", None)
+            answer = agent.reply(
+                "error",
+                "I couldn't finish this turn. Check the current cart and track any order before retrying.",
+            )
+        await finish(user_id, message, agent, answer)
+        agent.emit("text", answer)
+        agent.emit(
+            "done",
+            public_state(agent.state)
+            | {"outcome": agent.outcome, "usage": agent.usage},
+        )
+    except Exception as exc:  # noqa: BLE001 - terminate the stream without exposing internals
+        log.error("Could not persist turn (%s)", type(exc).__name__)
+        agent.emit("error", "Refresh to see the latest cart.")
+    finally:
+        queue.put_nowait(None)
+
+
+@router.post("/chat", dependencies=[Depends(csrf), Depends(throttle)])
+async def chat(user_id: CurrentUser, message: Message):
+    state, profile = await claim(user_id, message)
+    queue = asyncio.Queue()
+
+    def emit(kind, data):
+        queue.put_nowait(f"event: {kind}\ndata: {json.dumps(data)}\n\n")
+
+    agent = Controller(state, profile, emit)
+    # A browser reload must not cancel a committed tool call or lose its turn.
+    task = asyncio.create_task(process(user_id, message, agent, queue))
+    running.add(task)
+    task.add_done_callback(running.discard)
+
+    async def stream():
+        while (event := await queue.get()) is not None:
+            yield event
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )

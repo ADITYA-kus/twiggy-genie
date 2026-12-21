@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Genie from "./genie";
 import {
   ArrowRight,
   Clock3,
@@ -37,7 +38,7 @@ type Menu = {
   dishes: Dish[];
 };
 type Results = { restaurants: Menu[]; dataset: string | null };
-type View = "signup" | "login" | "profile" | "search";
+type View = "signup" | "login" | "profile" | "search" | "chat";
 const diets: Record<string, string> = {
   veg: "Vegetarian",
   jain: "Jain",
@@ -77,7 +78,7 @@ export default function Home() {
   }
   async function browse(p: Profile) {
     setProfile(p);
-    go("search");
+    go("chat");
     setResults(null);
     setResults(await request("restaurants"));
   }
@@ -153,6 +154,13 @@ export default function Home() {
         {profile ? (
           <div className="flex items-center gap-4">
             <button
+              className="link"
+              disabled={busy}
+              onClick={() => go(view === "chat" ? "search" : "chat")}
+            >
+              {view === "chat" ? "Menu" : "Genie"}
+            </button>
+            <button
               disabled={busy}
               className="link flex items-center gap-1"
               onClick={() => go("profile")}
@@ -170,11 +178,19 @@ export default function Home() {
           </div>
         ) : (
           <span className="tag">
-            <MapPin size={15} /> Bengaluru · Demo menu
+            <MapPin size={15} /> Simulated orders
           </span>
         )}
       </header>
-      {view !== "search" ? (
+      {view === "chat" && profile ? (
+        <Genie
+          city={profile.city}
+          diet={diets[profile.diet]}
+          budget={profile.budget}
+          allergens={profile.allergens}
+          menu={() => go("search")}
+        />
+      ) : view !== "search" ? (
         <div className="welcome">
           <section className="intro">
             <div className="eyebrow">
@@ -186,8 +202,8 @@ export default function Home() {
               that <em>fits you.</em>
             </h1>
             <p>
-              Choose your diet, budget and allergens. Explore dishes that match,
-              with prices and delivery estimates up front.
+              Tell Genie what you’re craving. Check the ingredients, delivery
+              time and total before you confirm.
             </p>
             <div className="sample">
               <div>
@@ -297,16 +313,14 @@ export default function Home() {
                   ? "Save changes"
                   : login
                     ? "Sign in"
-                    : "Explore menus"}{" "}
+                    : "Start chatting"}{" "}
               <ArrowRight size={18} />
             </button>
             <button
               disabled={busy}
               type="button"
               className="link"
-              onClick={() =>
-                go(editing ? "search" : login ? "signup" : "login")
-              }
+              onClick={() => go(editing ? "chat" : login ? "signup" : "login")}
             >
               {editing
                 ? "Cancel"

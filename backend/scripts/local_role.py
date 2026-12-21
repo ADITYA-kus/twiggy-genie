@@ -29,6 +29,7 @@ async def provision():
             "GRANT SELECT,INSERT,UPDATE ON carts,order_previews,orders TO twiggy_commerce",
             "GRANT SELECT,INSERT,DELETE ON cart_items TO twiggy_commerce",
             "GRANT SELECT,INSERT ON order_items TO twiggy_commerce",
+            "GRANT SELECT,INSERT,UPDATE ON chats,chat_turns TO twiggy_commerce",
         ]:
             await conn.execute(text(statement))
     await engine.dispose()

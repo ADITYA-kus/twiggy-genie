@@ -19,7 +19,23 @@ docker compose ps
 
 Open [Twiggy Genie](http://127.0.0.1:8010/) using the exact origin shown. Compose exposes the web app and MCP on loopback port 8010 and PostgreSQL on loopback port 55432. The container runs the migration and demo import on start. Use `docker compose stop` to stop both services while keeping the database volume.
 
-**Try the browser flow.** Register with a disposable email, a test password of at least eight characters and a fictional address. Use Bengaluru, Vegetarian, peanut and ₹300. Expect Kadai Paneer, Jeera Rice, Masala Dosa and Plain Idli. Change your budget to ₹100 in Profile. Only Plain Idli at ₹90 should remain. Use the same credentials to sign back in. There is no shared account.
+**Try the browser flow.** Register with a disposable email, a test password of at least eight characters and a fictional address. Use Bengaluru, Vegetarian, peanut and ₹300. Ask “Order something spicy under ₹300 in 30 minutes, no peanuts”. Reload and try “make it two”. A change above the limit leaves the previous quantity intact. Choose Review order, decline and type “yes”. A new preview is required. For a high-value demo on the synthetic menu use a fresh ₹3,000 profile and “order 12 kadai paneer”. The ₹2,160 total needs two separate approvals.
+
+## Official catalogue and Day 3 pilot
+
+Keep the five source files from the participant ZIP in `backend/data/official/` with no extra nested folder. Include `restaurants.json`, `dishes.json`, both matching CSV exports and `intents.json`. Git and Docker image builds ignore these files. The Compose overlay mounts them read-only and uses a separate database volume. Switching back to the default Compose command restores the synthetic database and its accounts. Use the overlay consistently while testing official data.
+
+```powershell
+docker compose -f compose.yaml -f compose.official.yaml up -d --build --wait
+Set-Location backend
+uv sync --frozen
+uv run python -m evals.pilot --output ../.cache/pilot.json
+Set-Location ..
+```
+
+### Model configuration
+
+Leave `GENIE_MODEL` empty to run the limited local parser. For a live test set `GENIE_MODEL`, `GENIE_BASE_URL` and `GENIE_API_KEY` in the root `.env` and rerun the overlay command. The base URL must accept `/chat/completions` with a named function tool. The chat footer identifies the active mode. Use test data. The provider receives the message, city, dietary constraints, budget and relevant dish names and quantities. The server omits stored credentials, email, delivery address and checkout identifiers. A configured provider failure stops the turn and prompts a cart check. No automatic mutation retries occur.
 
 ## Connect an MCP client
 
@@ -36,7 +52,7 @@ npx --yes @modelcontextprotocol/inspector@2.13.0 --cli "$origin/mcp" --transport
 npx --yes @modelcontextprotocol/inspector@2.13.0 --cli "$origin/mcp" --transport http --method tools/call --tool-name search_restaurants --tool-arg min_spice=3 max_eta_min=30 --header $header
 ```
 
-Expected matches are Kadai Paneer and Masala Dosa. Missing or expired bearer tokens return HTTP 401. Browser clients sending an Origin header must match the configured origin or an explicitly allowed MCP origin.
+The default demo returns Kadai Paneer and Masala Dosa. With the official overlay use the IDs returned by search throughout the examples below. Missing or expired bearer tokens return HTTP 401. Browser clients sending an Origin header must match the configured origin or an explicitly allowed MCP origin.
 
 | Search input | Meaning |
 |---|---|
@@ -65,7 +81,7 @@ Keep the same bearer token throughout. Use the CLI command above with the tool n
 - **Confirm.** Show the quote before asking for approval. Above ₹2,000 the first submission returns `RECONFIRMATION_REQUIRED` without placing an order. Ask again and submit the original ID together with `reconfirmation_id`. An external client is responsible for obtaining real consent. Identical retries return the recorded placement receipt. Use tracking for the current status.
 - **Track.** The simulator derives progress from stored UTC timestamps. The normal sequence is PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Cancellation is terminal and available only during the first two states. The local fixtures reach preparation after two minutes.
 
-[FastAPI docs](http://127.0.0.1:8010/docs) describe equivalent REST routes for cookie-authenticated users. Browser writes require the configured Origin and `X-Twiggy: web`. [Health](http://127.0.0.1:8010/healthz) checks the process and [readiness](http://127.0.0.1:8010/readyz) checks migration revision 0002.
+[FastAPI docs](http://127.0.0.1:8010/docs) describe equivalent REST routes for cookie-authenticated users. Browser writes require the configured Origin and `X-Twiggy: web`. [Health](http://127.0.0.1:8010/healthz) checks the process and [readiness](http://127.0.0.1:8010/readyz) checks migration revision 0003.
 
 ## Verify and develop
 
@@ -76,7 +92,7 @@ Set-Location backend
 uv sync --frozen
 uv run alembic check
 uv run pytest -q
-uv run ruff check app scripts tests
+uv run ruff check app scripts tests evals
 uv run python -m scripts.check_local
 uv run python -m scripts.check_checkout
 Set-Location ../web
@@ -86,7 +102,7 @@ npm run typecheck
 Set-Location ..
 ```
 
-Tests create a temporary PostgreSQL schema and remove it after the run. The local smoke scripts exercise the running Compose stack. They create temporary eval identities and one simulated, subsequently cancelled order per checkout run. Expired tokens stop working but automated database cleanup is pending.
+Tests create a temporary PostgreSQL schema and remove it after the run. The two smoke scripts require the default demo stack and its stable fixture IDs. They create temporary eval identities and one simulated, subsequently cancelled order per checkout run. Expired tokens stop working but automated database cleanup is pending.
 
 Compose keeps its original project name to preserve the Day 1 database volume. Its local bootstrap creates a restricted, non-login PostgreSQL role, `twiggy_commerce`. Cart and order transactions switch to that role and set the owner only for the transaction. The local bootstrap connection itself is privileged. For hosting, separate migrations from the runtime login and use an unprivileged runtime role subject to the row policies. Do not copy local administrator credentials to a public service.
 
@@ -97,10 +113,10 @@ For local backend edits, stop just the app with `docker compose stop app`, keep 
 [Demo data](backend/data/demo.json) contains three restaurants and ten dishes. One restaurant is closed. Dish `d10` contradicts its dietary label and is excluded. Dish `d5` has unknown allergens and is excluded when the user specifies allergies. Raw descriptions are never sent to the model or the UI. Treat all results as simulated menu data.
 
 - `veg` excludes egg and meat. `jain` also requires the Jain flag. `eggetarian` allows vegetarian and egg dishes. `nonveg` permits all three classes subject to other limits.
-- Allergen aliases and conflict detection are conservative heuristics. An empty list and unknown information have different meanings. Check the official vocabulary before relying on the importer.
+- Allergen aliases and conflict detection are conservative heuristics. The importer normalizes v1 `tree_nut` to `tree nut`. A blank v1 CSV allergen field represents an empty list and must agree with JSON. Unknown information remains distinct.
 - Use a city centroid derived from restaurant coordinates, straight-line travel at 20 km/h rounded up, and dish prep time. The address is stored for later delivery. Opening hours are in India time, closing time exclusive. Equal start and end represent all-day service unless marked closed.
 - The importer accepts normalized JSON or a folder with `restaurants.csv` and `dishes.csv` using the demo field names. In CSV encode allergens as a JSON array or leave the field blank for unknown. Source IDs are stable strings. Reimport updates or inserts rows and retains absent rows.
-- To check equivalent normalized exports, run `uv run python -m scripts.seed data/demo.json --dataset demo --compare path/to/csv-folder` from `backend/`. Omit `--compare` for a single source. Use a separate database for the official dataset. Verify the mapping and expected 120 restaurants, six cities and 3,000 dishes before replacing the demo. No official files were available for this run.
+- To check equivalent normalized exports, run `uv run python -m scripts.seed data/demo.json --dataset demo --compare path/to/csv-folder` from `backend/`. The official overlay checks both exports automatically and preserves the original restaurant and dish IDs. It imported 120 restaurants across six cities and 3,000 dishes.
 
 ## Deployment boundary
 

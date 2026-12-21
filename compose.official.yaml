@@ -1,0 +1,12 @@
+services:
+  db:
+    volumes:
+      - official_v1:/var/lib/postgresql/data
+  app:
+    environment:
+      SEED_FILE: data/official
+      DATASET: official
+    volumes:
+      - ./backend/data/official:/app/backend/data/official:ro
+volumes:
+  official_v1:

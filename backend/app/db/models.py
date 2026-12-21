@@ -58,6 +58,28 @@ class Token(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class Chat(Base):
+    __tablename__ = "chats"
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    state: Mapped[dict] = mapped_column(JSON, default=dict)
+    active: Mapped[UUID | None]
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ChatTurn(Base):
+    __tablename__ = "chat_turns"
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    message_id: Mapped[UUID] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    question: Mapped[str]
+    answer: Mapped[str | None]
+    trace: Mapped[list] = mapped_column(JSON, default=list)
+
+
 class Restaurant(Base):
     __tablename__ = "restaurants"
     id: Mapped[str] = mapped_column(primary_key=True)
