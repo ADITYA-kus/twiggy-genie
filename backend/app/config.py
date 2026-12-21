@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     public_origin: str = "http://127.0.0.1:8010"
     web_dir: Path = ROOT / "web" / "out"
     allowed_mcp_origins: str = ""
+    local_commerce_role: bool = False
 
     @property
     def db_url(self) -> str:

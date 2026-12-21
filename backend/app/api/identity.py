@@ -107,6 +107,8 @@ async def owner(db, raw, kind):
 
 async def current(request: Request, db: DB):
     user_id = await owner(db, request.cookies.get(COOKIE), "session")
+    # Release the auth connection before entering the commerce transaction.
+    await db.rollback()
     if user_id is None:
         raise HTTPException(401, "Please sign in")
     return user_id

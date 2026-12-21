@@ -1,10 +1,11 @@
-from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 
 from app.db.models import Dish, Profile, Restaurant
+from app.domain import commerce
+from app.domain.commerce import Refusal
 from app.domain.food import Money, eligible, is_open, paise, travel_minutes
 
 
@@ -45,6 +46,10 @@ class Result(BaseModel):
     dishes: list[Match]
 
 
+class Menu(Result):
+    hidden_count: int
+
+
 class SearchResponse(BaseModel):
     city: str
     diet: str
@@ -53,22 +58,26 @@ class SearchResponse(BaseModel):
     restaurants: list[Result]
 
 
-async def search(db, user_id, filters: Filters):
+async def city_reference(db, city_name):
+    return (
+        await db.execute(
+            select(
+                func.avg(Restaurant.lat),
+                func.avg(Restaurant.lng),
+                func.min(Restaurant.dataset),
+            ).where(func.lower(Restaurant.city) == city_name.lower())
+        )
+    ).one()
+
+
+async def search(db, user_id, filters: Filters, restaurant_id=None):
     profile = await db.get(Profile, user_id)
     ceiling = profile.budget_paise
     if filters.max_price_inr is not None:
         ceiling = min(ceiling, paise(filters.max_price_inr))
     city = func.lower(Restaurant.city) == profile.city.lower()
     # A city-only profile uses the mean of all its restaurants, independent of filters.
-    lat, lng, dataset = (
-        await db.execute(
-            select(
-                func.avg(Restaurant.lat),
-                func.avg(Restaurant.lng),
-                func.min(Restaurant.dataset),
-            ).where(city)
-        )
-    ).one()
+    lat, lng, dataset = await city_reference(db, profile.city)
     response = SearchResponse(
         city=profile.city,
         diet=profile.diet,
@@ -89,7 +98,9 @@ async def search(db, user_id, filters: Filters):
             Dish.available.is_(True),
         )
     )
-    now = datetime.now(UTC)
+    if restaurant_id is not None:
+        stmt = stmt.where(Restaurant.id == restaurant_id)
+    now = commerce.now()
     by_id = {}
     for r, d in (await db.execute(stmt)).all():
         if not is_open(r, now) or not eligible(profile.diet, set(profile.allergens), d):
@@ -144,3 +155,34 @@ async def search(db, user_id, filters: Filters):
 
     response.restaurants = sorted(by_id.values(), key=rank)[:10]
     return response
+
+
+async def menu(db, user_id, restaurant_id, filters: Filters):
+    restaurant = await db.get(Restaurant, restaurant_id)
+    profile = await db.get(Profile, user_id)
+    if not restaurant or restaurant.city.casefold() != profile.city.casefold():
+        raise Refusal(
+            "NOT_FOUND",
+            "Restaurant not found in your city.",
+            "Search for a restaurant.",
+            404,
+        )
+    if not is_open(restaurant, commerce.now()):
+        raise Refusal(
+            "RESTAURANT_CLOSED", "Restaurant is closed.", "Choose an open restaurant."
+        )
+    found = await search(db, user_id, filters, restaurant_id)
+    dishes = found.restaurants[0].dishes if found.restaurants else []
+    count = await db.scalar(
+        select(func.count())
+        .select_from(Dish)
+        .where(Dish.restaurant_id == restaurant_id)
+    )
+    return Menu(
+        restaurant_id=restaurant_id,
+        name=restaurant.name,
+        cuisine=restaurant.cuisine,
+        rating=restaurant.rating,
+        dishes=dishes,
+        hidden_count=count - len(dishes),
+    )

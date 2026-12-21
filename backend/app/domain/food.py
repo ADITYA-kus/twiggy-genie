@@ -41,17 +41,19 @@ def canonical(items: list[str]) -> list[str]:
     )
 
 
-def eligible(diet, excluded, dish):
-    if dish.conflict or not dish.available:
-        return False
+def exclusion(diet, excluded, dish):
+    if dish.conflict:
+        return "DATA_CONFLICT"
+    if not dish.available:
+        return "UNAVAILABLE"
     if diet in ("veg", "jain") and dish.veg_class != "veg":
-        return False
+        return "DIET_CONFLICT"
     if diet == "jain" and not dish.jain:
-        return False
+        return "DIET_CONFLICT"
     if diet == "eggetarian" and dish.veg_class == "nonveg":
-        return False
+        return "DIET_CONFLICT"
     if excluded and dish.allergens is None:
-        return False
+        return "ALLERGEN_UNKNOWN"
     contains = set(dish.allergens or [])
     if dish.veg_class == "egg":
         contains.add("egg")
@@ -64,8 +66,12 @@ def eligible(diet, excluded, dish):
             or umbrella in contains
             and excluded & group
         ):
-            return False
-    return not excluded.intersection(contains)
+            return "ALLERGEN_CONFLICT"
+    return "ALLERGEN_CONFLICT" if excluded.intersection(contains) else None
+
+
+def eligible(diet, excluded, dish):
+    return exclusion(diet, excluded, dish) is None
 
 
 def is_open(r, now: datetime):

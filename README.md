@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-Twiggy finds restaurant dishes that fit a user's diet, allergens, budget and delivery time. The Next.js interface and the first remote MCP tool call the same Python search service.
+Twiggy finds dishes that fit a user's diet, allergens, budget and delivery time. External MCP clients and REST callers can assemble a cart, preview the total, place a simulated order and track or cancel it.
 
 ## Start locally
 
@@ -36,7 +36,7 @@ npx --yes @modelcontextprotocol/inspector@2.13.0 --cli "$origin/mcp" --transport
 npx --yes @modelcontextprotocol/inspector@2.13.0 --cli "$origin/mcp" --transport http --method tools/call --tool-name search_restaurants --tool-arg min_spice=3 max_eta_min=30 --header $header
 ```
 
-Expected matches are Kadai Paneer and Masala Dosa. Missing or expired bearer tokens return HTTP 401. Browser clients sending an Origin header must match the configured origin or an explicitly allowed MCP origin. For Day 1 use the CLI or the SDK check below.
+Expected matches are Kadai Paneer and Masala Dosa. Missing or expired bearer tokens return HTTP 401. Browser clients sending an Origin header must match the configured origin or an explicitly allowed MCP origin.
 
 | Search input | Meaning |
 |---|---|
@@ -45,7 +45,27 @@ Expected matches are Kadai Paneer and Masala Dosa. Missing or expired bearer tok
 | `max_price_inr`, `min_rating`, `max_eta_min` | Inclusive limits. The caller can lower the profile budget, never raise it through search. |
 | `sort` | `eta` (default), `price` or `rating` |
 
-[FastAPI docs](http://127.0.0.1:8010/docs) describe the REST routes. Browser writes require the configured Origin and `X-Twiggy: web`. [Health](http://127.0.0.1:8010/healthz) checks the process and [readiness](http://127.0.0.1:8010/readyz) checks migration revision 0001.
+## Try a simulated order
+
+Keep the same bearer token throughout. Use the CLI command above with the tool name and arguments below. For calls without arguments omit the entire `--tool-arg` option. Replace placeholders with values returned during your session.
+
+| Tool | Example arguments | Expected result |
+|---|---|---|
+| `search_restaurants` | `query=paneer` | Tadka House, restaurant `r1` |
+| `get_menu` | `restaurant_id=r1` | Kadai Paneer and Jeera Rice |
+| `add_to_cart` | `dish_id=d1 quantity=1` | One paneer at ₹180 |
+| `view_cart` | None | Current cart version, prices, ETA and blocking issues |
+| `preview_order` | None | Itemized five-minute quote and a confirmation ID |
+| `place_order` | `confirmation_id=<id>` | After explicit approval, an order ID or a second challenge |
+| `track_order` | `order_id=<id>` | Status, timeline, remaining minutes and saved line items |
+| `cancel_order` | `order_id=<id>` | Cancellation before preparation starts |
+
+- **Edit safely.** Use `mode=set` to set a quantity, `mode=remove` or set zero to delete a line, and `mode=replace replace_dish_id=d1 dish_id=d3` to swap a line atomically. Supply `expected_cart_version` on edits and previews to reject stale clients. Successful edits supersede open previews. Failed edits leave the original cart intact.
+- **Carry restrictions across calls.** Include a nested `constraints` object in `add_to_cart`, for example `{"under_inr":300,"max_eta_min":30,"diet":"veg","allergens":["peanut"]}`. The inclusive field is `budget`. These limits can only tighten until the cart empties. The profile ceiling still applies. A changed profile invalidates the quote and incompatible lines block checkout until removed.
+- **Confirm.** Show the quote before asking for approval. Above ₹2,000 the first submission returns `RECONFIRMATION_REQUIRED` without placing an order. Ask again and submit the original ID together with `reconfirmation_id`. An external client is responsible for obtaining real consent. Identical retries return the recorded placement receipt. Use tracking for the current status.
+- **Track.** The simulator derives progress from stored UTC timestamps. The normal sequence is PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Cancellation is terminal and available only during the first two states. The local fixtures reach preparation after two minutes.
+
+[FastAPI docs](http://127.0.0.1:8010/docs) describe equivalent REST routes for cookie-authenticated users. Browser writes require the configured Origin and `X-Twiggy: web`. [Health](http://127.0.0.1:8010/healthz) checks the process and [readiness](http://127.0.0.1:8010/readyz) checks migration revision 0002.
 
 ## Verify and develop
 
@@ -58,6 +78,7 @@ uv run alembic check
 uv run pytest -q
 uv run ruff check app scripts tests
 uv run python -m scripts.check_local
+uv run python -m scripts.check_checkout
 Set-Location ../web
 npm ci
 npm run build
@@ -65,7 +86,9 @@ npm run typecheck
 Set-Location ..
 ```
 
-Tests create a unique temporary PostgreSQL schema and remove it after the run. The separate local smoke check contacts the live Docker URL, verifies missing credentials are denied and issues two real demo tokens for concurrent searches. Expired tokens stop working but automated database cleanup is pending.
+Tests create a temporary PostgreSQL schema and remove it after the run. The local smoke scripts exercise the running Compose stack. They create temporary eval identities and one simulated, subsequently cancelled order per checkout run. Expired tokens stop working but automated database cleanup is pending.
+
+Compose keeps its original project name to preserve the Day 1 database volume. Its local bootstrap creates a restricted, non-login PostgreSQL role, `twiggy_commerce`. Cart and order transactions switch to that role and set the owner only for the transaction. The local bootstrap connection itself is privileged. For hosting, separate migrations from the runtime login and use an unprivileged runtime role subject to the row policies. Do not copy local administrator credentials to a public service.
 
 For local backend edits, stop just the app with `docker compose stop app`, keep the database running and run `uv run uvicorn app.main:app --port 8010 --reload` from `backend/`. Build the web export before starting the process. Rebuild after frontend changes.
 

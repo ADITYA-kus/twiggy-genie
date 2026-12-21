@@ -2,19 +2,16 @@
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
 
 import httpx
 import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from sqlalchemy import select, text
-from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy import select
 
 from app.api.identity import digest
 from app.config import settings
-from app.db.models import Base, Dish, Restaurant, Token
+from app.db.models import Dish, Restaurant, Token
 from app.db.session import Session
 from app.main import app
 from scripts.seed import seed
@@ -29,41 +26,6 @@ PROFILE = {
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "data" / "demo.json"
 pytestmark = pytest.mark.anyio
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
-async def api():
-    assert make_url(settings.db_url).host in {"127.0.0.1", "localhost", "db"}, (
-        "Run on local PostgreSQL"
-    )
-    schema = "test_" + uuid4().hex
-    engine = create_async_engine(
-        settings.db_url, connect_args={"server_settings": {"search_path": schema}}
-    )
-    previous = Session.kw["bind"]
-    Session.configure(bind=engine)
-    try:
-        async with engine.begin() as db:
-            await db.execute(text(f'CREATE SCHEMA "{schema}"'))
-            await db.run_sync(Base.metadata.create_all)
-        await seed(FIXTURE, "demo")
-        async with (
-            app.router.lifespan_context(app),
-            httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url=URL
-            ) as client,
-        ):
-            yield client
-    finally:
-        Session.configure(bind=previous)
-        async with engine.begin() as db:
-            await db.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
-        await engine.dispose()
 
 
 async def mint(api, **overrides):

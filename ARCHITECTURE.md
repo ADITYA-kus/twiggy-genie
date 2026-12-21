@@ -86,7 +86,7 @@ Use integer paise for storage and arithmetic. Convert decimal INR exactly at the
 |---|---|
 | `users`, `profiles`, `api_tokens` | Unique login email for regular users, eval flag, one profile per user, profile revision, address, coordinates, diet, allergens, budget, unique token digest, kind and expiry |
 | `restaurants` → `dishes` | Stable source IDs, city, coordinates, hours, rating, cuisine, availability, prep time, price, spice, veg class, Jain flag, allergens, known-data and conflict flags |
-| `carts` → `cart_items` | One current cart per user, restaurant, version and active constraints. Unique cart/dish pair, positive quantity and price snapshot. Empty cart has no restaurant. |
+| `carts` → `cart_items` | The user ID doubles as the permanent cart ID. Each cart has a version, restaurant and active constraints. Unique cart/dish pair, positive quantity and price snapshot. Empty cart has no restaurant. |
 | `order_previews` | Owner, cart ID and version, profile revision, immutable quoted items, address, total, constraints, expiry, state and optional second challenge. One active preview per cart. |
 | `orders` → `order_items` | Owner, unique preview reference, restaurant, total, address and dish snapshots, placement and cancellation times, scheduled transitions |
 | `chat_sessions` → `chat_messages` | Owner, structured constraints, selected item, pending preview, approval stage, turn IDs and messages. Unique client message ID per session prevents duplicate turns. |

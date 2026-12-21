@@ -9,9 +9,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.routing import Route
 
+from app.api.commerce import router as commerce_router
 from app.api.identity import DB, CurrentUser, router
 from app.config import settings
 from app.db.session import engine
+from app.domain.commerce import Refusal
 from app.mcp_server.server import AuthenticatedMCP, mcp
 from app.services.search import Filters, SearchResponse, search
 
@@ -25,7 +27,13 @@ async def lifespan(app):
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(router)
+app.include_router(commerce_router)
 app.router.routes.append(Route("/mcp", AuthenticatedMCP()))
+
+
+@app.exception_handler(Refusal)
+async def refused(request: Request, exc: Refusal):
+    return JSONResponse(status_code=exc.status, content=exc.detail)
 
 
 @app.exception_handler(RequestValidationError)
@@ -45,7 +53,7 @@ async def health():
 @app.get("/readyz")
 async def ready(db: DB):
     try:
-        if await db.scalar(text("SELECT version_num FROM alembic_version")) == "0001":
+        if await db.scalar(text("SELECT version_num FROM alembic_version")) == "0002":
             return {"status": "ready"}
     except (SQLAlchemyError, OSError):
         pass
