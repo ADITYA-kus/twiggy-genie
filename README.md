@@ -21,7 +21,7 @@ Open [Twiggy Genie](http://127.0.0.1:8010/) using the exact origin shown. Compos
 
 **Try the browser flow.** Register with a disposable email, a test password of at least eight characters and a fictional address. Use Bengaluru, Vegetarian, peanut and ₹300. Ask “Order something spicy under ₹300 in 30 minutes, no peanuts”. Reload and try “make it two”. A change above the limit leaves the previous quantity intact. Choose Review order, decline and type “yes”. A new preview is required. For a high-value demo on the synthetic menu use a fresh ₹3,000 profile and “order 12 kadai paneer”. The ₹2,160 total needs two separate approvals.
 
-## Official catalogue and Day 3 pilot
+## Official catalogue and live evaluation
 
 Keep the five source files from the participant ZIP in `backend/data/official/` with no extra nested folder. Include `restaurants.json`, `dishes.json`, both matching CSV exports and `intents.json`. Git and Docker image builds ignore these files. The Compose overlay mounts them read-only and uses a separate database volume. Switching back to the default Compose command restores the synthetic database and its accounts. Use the overlay consistently while testing official data.
 
@@ -32,6 +32,20 @@ uv sync --frozen
 uv run python -m evals.pilot --output ../.cache/pilot.json
 Set-Location ..
 ```
+
+```powershell
+docker compose -f compose.yaml -f compose.official.yaml -f compose.eval.yaml up -d --build --wait
+Set-Location backend
+uv run python -m evals.pilot --live --all --output ../.cache/evaluation.json
+Set-Location ..
+docker compose -f compose.yaml -f compose.official.yaml up -d --wait
+```
+
+The evaluation overlay sets only the menu clock to 20:00 IST so both daytime and evening schedules are open. Closed flags still apply. The last command restores wall-clock hours. For targeted reruns replace `--all` with `--ids 1 2 3 4 7`. Fresh signups respect the application's rate limit.
+
+### Tracking and repeat orders
+
+With an empty cart after a completed delivery, choose **Review my usual** or type “my usual”. Genie ranks complete delivered meals by frequency and recency, checks current prices and restrictions, and prepares a new preview. A cancelled order never becomes a recommendation.
 
 ### Model configuration
 

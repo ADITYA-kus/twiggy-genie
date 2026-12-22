@@ -185,10 +185,12 @@ async def test_delivered_meal_rechecks_every_line_and_owned_events(api, monkeypa
     placed = await send(api, "yes", quote["approval"])
     order_id = placed["order"]["order_id"]
     path = f"/api/orders/{order_id}/events"
+    assert (await api.get("/api/chat")).json()["has_deliveries"] is False
     assert (await send(api, "my usual"))["outcome"] == "clarify"
     later = commerce.now() + timedelta(hours=2)
     monkeypatch.setattr(commerce, "now", lambda: later)
     stream = await api.get(path, headers={"Last-Event-ID": "PLACED-14"})
+    assert (await api.get("/api/chat")).json()["has_deliveries"] is True
     assert (
         stream.status_code == 200
         and "text/event-stream" in stream.headers["content-type"]
@@ -236,3 +238,4 @@ async def test_cancelled_meals_never_repeated(api, monkeypatch):
     assert (await send(api, "my usual"))["outcome"] == "clarify"
     stream = await api.get(f"/api/orders/{order['order_id']}/events")
     assert "id: CANCELLED-0" in stream.text
+    assert (await api.get("/api/chat")).json()["has_deliveries"] is False

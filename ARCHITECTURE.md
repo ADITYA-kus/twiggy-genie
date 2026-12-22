@@ -69,7 +69,7 @@ Expose **`/mcp`** directly over Streamable HTTP with `Authorization: Bearer <tok
 |---|---|---|
 | `search_restaurants` | Optional query, cuisine, veg, spice, price, rating, ETA and sort filters | Eligible restaurants with matching dishes, prices, rating, ETA and applied filters |
 | `get_menu` | `restaurant_id`, optional category | Available eligible dishes, structured attributes and count hidden by policy |
-| `add_to_cart` | `dish_id`, quantity, optional mode, replacement target, constraints and expected cart version | Updated cart. Default adds one. Set quantity to zero in set mode to remove. Replace validates the complete proposed cart atomically. |
+| `add_to_cart` | `dish_id`, quantity, optional mode, replacement target, constraints, `reorder_id` and expected cart version | Updated cart. Set zero to remove. Replace validates the complete cart. A delivered order ID with its first dish ID restores all lines atomically into an empty cart. |
 | `view_cart` | None | Current items, quantities, version, constraints, total, ETA and any blocking issues |
 | `preview_order` | Optional expected cart version | Revalidated itemized summary, `confirmation_id`, expiry and second-approval requirement |
 | `place_order` | Required `confirmation_id`, optional `reconfirmation_id` | Confirmed order, pending second approval or explicit refusal. Only this operation creates orders. |
@@ -153,11 +153,11 @@ A turn begins with the authenticated profile, persisted request constraints, cur
 
 Limit model steps and time per turn. Keep checkout under controller control. Require a clear cancellation request and identify the order before calling `cancel_order`. If the model times out, show the last committed cart and allow retry. Never retry a mutation blindly.
 
-**Streaming.** `POST /api/chat` streams text, redacted tool activity, cart changes and preview cards using a streamed fetch response. Prices and totals come from typed tool results. `GET /api/orders/{id}/events` pushes status changes via authenticated SSE. On reconnect, read the current order before resuming updates.
+**Streaming.** `POST /api/chat` streams text, redacted tool activity, cart changes and preview cards using a streamed fetch response. Prices and totals come from typed tool results. `GET /api/orders/{id}/events` checks the browser session and order owner before sending HTTP 200. Each connection starts with a current receipt and full timeline. EventSource reconnects after a dropped connection. Every two seconds the server rechecks the session and order, sending a snapshot when status or remaining minutes change. It sends a heartbeat during quiet periods and stops on logout, cancellation or delivery. This keeps restart recovery simple at the cost of periodic database reads per subscriber.
 
 **Simulator.** Persist transition times at placement. An injectable clock derives `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` consistently for REST, MCP and SSE. The proposed cancellation window covers PLACED and ACCEPTED. Lock the order, calculate current state and persist `CANCELLED` as terminal. No worker or per-order timer is required.
 
-**Preferences and bonus.** Suggest a usual meal from the current user's delivered orders and recheck today's price, availability and restrictions. Add Hinglish first, followed by time-of-day ranking among eligible items. Defer voice and group carts until core tests pass.
+**Delivered meals.** For “review my usual”, rank identical sets of dish IDs and quantities by frequency over the owner's latest 50 completed deliveries. Recency breaks ties. Exclude cancellations and orders still in flight. With an empty cart, try at most three distinct baskets through MCP. The service verifies ownership again, restores all quantities in one transaction and rechecks current prices, availability, profile, allergens, budget and ETA. The resulting preview needs fresh approval. Existing carts stay intact.
 
 ## 7. Verification and operations
 

@@ -59,6 +59,7 @@ type Snapshot = {
   busy: boolean;
   options: Option[];
   model: string;
+  has_deliveries: boolean;
   eval_menu_time_ist?: string;
   limits: Limits;
   order: {
@@ -105,7 +106,14 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
       const receipt = JSON.parse(event.data);
       if (receipt.order_id !== orderId) return;
       set((old) =>
-        old?.order?.order_id === orderId ? { ...old, order: receipt } : old,
+        old?.order?.order_id === orderId
+          ? {
+              ...old,
+              order: receipt,
+              has_deliveries:
+                old.has_deliveries || receipt.status === "DELIVERED",
+            }
+          : old,
       );
       showConnection("Live");
       if (["DELIVERED", "CANCELLED"].includes(receipt.status)) source.close();
@@ -203,6 +211,10 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
                   old && {
                     ...old,
                     ...value,
+                    order:
+                      value.outcome === "placed" || value.outcome === "status"
+                        ? value.order
+                        : old.order,
                     turns: [...old.turns.slice(-39), turn],
                   },
               );
@@ -526,7 +538,7 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
               </div>
             </div>
           )}
-          {!cart.items.length && data.order && (
+          {!cart.items.length && data.has_deliveries && (
             <div className="basket receipt">
               <b>Want a favourite again?</b>
               <div>

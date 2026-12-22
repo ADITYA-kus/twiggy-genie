@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.api.identity import CurrentUser, csrf, throttle
 from app.config import settings
-from app.db.models import Chat, ChatTurn, Preview, Profile
+from app.db.models import Chat, ChatTurn, Order, Preview, Profile
 from app.domain import commerce as rules
 from app.domain.commerce import Command
 from app.genie.client import connect
@@ -38,6 +38,17 @@ async def history(user_id: CurrentUser, response: Response):
     response.headers["Cache-Control"] = "no-store"
     async with transaction(user_id) as db:
         chat = await db.get(Chat, user_id)
+        has_deliveries = await db.scalar(
+            select(
+                select(Order.id)
+                .where(
+                    Order.user_id == user_id,
+                    Order.cancelled_at.is_(None),
+                    Order.delivery_at <= rules.now(),
+                )
+                .exists()
+            )
+        )
         state = chat.state.copy() if chat else {}
         turns = list(
             await db.scalars(
@@ -65,6 +76,7 @@ async def history(user_id: CurrentUser, response: Response):
     return public_state(state) | {
         "model": settings.genie_model or "Local rules",
         "eval_menu_time_ist": settings.eval_menu_time_ist,
+        "has_deliveries": has_deliveries,
         "cart": result.structuredContent,
         "busy": busy,
         "turns": [
