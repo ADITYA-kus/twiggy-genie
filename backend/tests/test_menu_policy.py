@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.domain.food import INDIA, eligible, is_open
+from app.services.search import SearchResponse, explain_empty
 from scripts.seed import dish_record, load
 
 
@@ -20,3 +21,32 @@ def test_direct_dish_policy(dish_id, expected):
 def test_explicit_closure_overrides_all_day_hours():
     data = load(Path("data/demo.json"))
     assert not is_open(data.restaurants[2], datetime(2026, 12, 21, 12, tzinfo=INDIA))
+
+
+@pytest.mark.parametrize("hour,day", [(9, "today"), (23, "tomorrow")])
+def test_next_opening_skips_disabled_restaurants(hour, day):
+    response = SearchResponse(
+        city="Bengaluru", diet="veg", max_price_inr=300, dataset="demo", restaurants=[]
+    )
+    rows = [
+        (
+            SimpleNamespace(
+                id=i,
+                name="Kitchen",
+                cuisine="Indian",
+                opens=start,
+                closes="23:00",
+                closed=closed,
+            ),
+            "Dosa",
+        )
+        for i, (start, closed) in enumerate(
+            [("09:30", True), ("10:00", False), ("18:00", False)]
+        )
+    ]
+    explain_empty(
+        response, rows, "pizza", datetime(2026, 12, 22, hour, 46, tzinfo=INDIA)
+    )
+    assert f"{day} at 10:00 AM IST" in response.explanation
+    assert "pizza" in response.explanation and "closed" in response.explanation
+    assert not response.can_browse

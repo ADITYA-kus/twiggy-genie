@@ -37,7 +37,11 @@ type Menu = {
   rating: number;
   dishes: Dish[];
 };
-type Results = { restaurants: Menu[]; dataset: string | null };
+type Results = {
+  restaurants: Menu[];
+  dataset: string | null;
+  explanation?: string | null;
+};
 type View = "signup" | "login" | "profile" | "search" | "chat";
 const diets: Record<string, string> = {
   veg: "Vegetarian",
@@ -371,8 +375,8 @@ export default function Home() {
             {error && <p role="alert">{error}</p>}
             {results?.restaurants.length === 0 && (
               <p>
-                No matches. Try a different search or check your city and
-                budget.
+                {results.explanation ||
+                  "No matches. Try a different search or check your city and budget."}
               </p>
             )}
             <div className="menus">

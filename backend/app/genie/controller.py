@@ -1,6 +1,7 @@
 """The model proposes an edit. Only an explicit, stage-bound user turn can approve."""
 
 import re
+from difflib import get_close_matches
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -44,6 +45,31 @@ TOOLS = {
 }
 
 
+def asks_availability(text):
+    """Recognize general menu questions without discarding named dishes or filters."""
+    if text in {
+        "show menu",
+        "show me the menu",
+        "show available dishes",
+        "show me available dishes",
+        "show options",
+        "show me options",
+    }:
+        return True
+    question = re.fullmatch(
+        r"what(?:'s| is)?(?: (?:dish(?:es)?|food|items?|options?))?(?: (?:is|are))? "
+        r"([a-z]+)(?: (?:now|today|right now))?",
+        text,
+    )
+    return bool(
+        question
+        and (
+            question[1] == "open"
+            or get_close_matches(question[1], ["available"], cutoff=0.70)
+        )
+    )
+
+
 def public_state(state):
     quote = state.get("quote")
     preview = None
@@ -79,6 +105,8 @@ class Controller:
         self.trace = []
         self.usage = {}
         self.outcome = "error"
+        self.explanation = None
+        self.can_browse = False
 
     async def call(self, name, **kwargs):
         if len(self.trace) >= 8:
@@ -295,6 +323,8 @@ class Controller:
             )
         elif option:
             change = Change(action="add", quantity=option["quantity"])
+        elif asks_availability(text):
+            change = Change(action="find")
         else:
             change, self.usage = await propose(
                 message.text,
@@ -350,10 +380,23 @@ class Controller:
             )
             state["options"] = options[:3]
             if not options:
-                return self.reply(
-                    "refused",
-                    "I couldn’t find a matching dish within your limits at an open restaurant. Would you like another dish?",
-                )
+                if self.explanation:
+                    reason = self.explanation
+                elif cart["restaurant_id"]:
+                    reason = "No match at the restaurant in your cart. Try another dish from its menu."
+                else:
+                    reason = "No dishes fit your current diet, exclusions, budget and delivery limits."
+                if self.can_browse and change.query and not target:
+                    alternatives = await self.matches(
+                        change.model_copy(update={"query": ""}), limits, None, quantity
+                    )
+                    if alternatives:
+                        unique = {}
+                        for dish in alternatives:
+                            unique.setdefault(dish["name"], dish)
+                        state["options"] = list(unique.values())[:3]
+                        reason += " Here are other options that fit your limits. Choose one to add it."
+                return self.reply("refused", reason)
             if action == "find":
                 return self.reply(
                     "options",
@@ -378,20 +421,21 @@ class Controller:
         if restaurant:
             sources = [await self.call("get_menu", restaurant_id=restaurant)]
         else:
-            sources = (
-                await self.call(
-                    "search_restaurants",
-                    query=q,
-                    min_spice=change.min_spice,
-                    max_eta_min=limits.max_eta_min,
-                    veg_only=limits.diet in ("veg", "jain"),
-                    max_price_inr=max(
-                        0,
-                        limits.ceiling(round(self.profile["budget"] * 100)) // quantity,
-                    )
-                    / 100,
+            result = await self.call(
+                "search_restaurants",
+                query=q,
+                min_spice=change.min_spice,
+                max_eta_min=limits.max_eta_min,
+                veg_only=limits.diet in ("veg", "jain"),
+                max_price_inr=max(
+                    0,
+                    limits.ceiling(round(self.profile["budget"] * 100)) // quantity,
                 )
-            )["restaurants"]
+                / 100,
+            )
+            sources = result["restaurants"]
+            self.explanation = result.get("explanation")
+            self.can_browse = result.get("can_browse", False)
         old_spice = next(
             (
                 d["spice"]

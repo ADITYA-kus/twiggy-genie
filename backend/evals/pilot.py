@@ -121,7 +121,8 @@ async def exercise(case, row, live=False):
                     "usage": done["usage"],
                     "tools": [d for k, d in events if k == "tool"],
                     "questions": text.count("?"),
-                    "refusal": any(
+                    "refusal": done["outcome"] == "refused"
+                    or any(
                         s in text.lower()
                         for s in ["couldn’t find", "cannot", "can’t", "unable"]
                     ),

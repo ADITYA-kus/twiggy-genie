@@ -1,3 +1,4 @@
+from datetime import time
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -6,7 +7,7 @@ from sqlalchemy import func, select
 from app.db.models import Dish, Profile, Restaurant
 from app.domain import commerce
 from app.domain.commerce import Refusal
-from app.domain.food import Money, eligible, is_open, paise, travel_minutes
+from app.domain.food import Money, eligible, is_open, menu_time, paise, travel_minutes
 
 
 class Filters(BaseModel):
@@ -56,6 +57,48 @@ class SearchResponse(BaseModel):
     max_price_inr: float
     dataset: str | None
     restaurants: list[Result]
+    explanation: str | None = None
+    can_browse: bool = False
+
+
+def explain_empty(response, rows, query, now):
+    """Distinguish catalogue coverage from opening hours and eligibility."""
+    city = response.city
+    enabled = {r.id: r for r, _ in rows if not r.closed}
+    matching = {
+        r.id: r
+        for r, name in rows
+        if query.casefold() in f"{r.name} {r.cuisine} {name or ''}".casefold()
+    }
+    opened = {key for key, r in enabled.items() if is_open(r, now)}
+    response.can_browse = bool(opened and query)
+    messages = []
+    if query and not matching:
+        messages.append(f"“{query}” isn’t on the menu in {city}.")
+    if not opened or (matching and not opened.intersection(matching)):
+        schedule = (
+            enabled
+            if not opened
+            else {k: r for k, r in matching.items() if k in enabled}
+        )
+        messages.append(
+            f"All restaurants in {city} are closed right now."
+            if not opened
+            else "The matching restaurants are closed right now."
+        )
+        if schedule:
+            clock = menu_time(now)
+            start = min(
+                (r.opens for r in schedule.values()), key=lambda s: (s <= clock, s)
+            )
+            label = time.fromisoformat(start).strftime("%I:%M %p").lstrip("0")
+            day = "tomorrow" if start <= clock else "today"
+            messages.append(f"The next opening is {day} at {label} IST.")
+    if not messages:
+        messages.append(
+            "No available dishes match all your filters. Try a different dish or check your budget and delivery time."
+        )
+    response.explanation = " ".join(messages)
 
 
 async def city_reference(db, city_name):
@@ -86,6 +129,9 @@ async def search(db, user_id, filters: Filters, restaurant_id=None):
         restaurants=[],
     )
     if lat is None:
+        response.explanation = (
+            f"We don’t have menus for {profile.city}. Check the city in your profile."
+        )
         return response
     stmt = (
         select(Restaurant, Dish)
@@ -154,6 +200,11 @@ async def search(db, user_id, filters: Filters, restaurant_id=None):
         )
 
     response.restaurants = sorted(by_id.values(), key=rank)[:10]
+    if not by_id and restaurant_id is None:
+        rows = (
+            await db.execute(select(Restaurant, Dish.name).outerjoin(Dish).where(city))
+        ).all()
+        explain_empty(response, rows, filters.query.strip(), now)
     return response
 
 

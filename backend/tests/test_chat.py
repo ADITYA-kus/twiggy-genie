@@ -6,6 +6,7 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
+from app.api.identity import COOKIE, digest
 from app.config import settings
 from app.db.models import Order, Preview, Token
 from app.db.session import Session
@@ -63,9 +64,25 @@ async def send(api, text, approval=None, mid=None, status=200):
     ]
     assert events[-1][0] == "done", events
     return dict(events)["done"] | {
+        "answer": dict(events)["text"],
         "cart": dict(events).get("cart"),
         "tools": [d["name"] for k, d in events if k == "tool"],
     }
+
+
+async def test_missing_dish_and_availability_followup(api):
+    await signup(api)
+    missing = await send(api, "order one pizza")
+    assert "pizza" in missing["answer"].lower() and missing["options"]
+    assert not missing["cart"]["items"] and not missing["preview"]
+    available = await send(api, "what dish is avaibl")
+    assert available["outcome"] == "options" and available["options"]
+    assert all(
+        o["veg_class"] == "veg" and o["price_inr"] <= 300 for o in available["options"]
+    )
+    assert not available["cart"]["items"]
+    added = await send(api, "add " + available["options"][0]["dish_id"])
+    assert added["preview"]["items"][0]["dish_id"] == available["options"][0]["dish_id"]
 
 
 async def test_reload_edit_decline_and_isolation(api):
@@ -98,7 +115,10 @@ async def test_reload_edit_decline_and_isolation(api):
         )
         assert not await db.scalar(
             select(Preview).where(
-                Preview.quote["address"].as_string() == "Test street",
+                Preview.user_id
+                == select(Token.user_id)
+                .where(Token.digest == digest(api.cookies[COOKIE]))
+                .scalar_subquery(),
                 Preview.state == "active",
             )
         )

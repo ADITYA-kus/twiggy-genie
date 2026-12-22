@@ -77,8 +77,12 @@ def eligible(diet, excluded, dish):
     return exclusion(diet, excluded, dish) is None
 
 
+def menu_time(now: datetime):
+    return settings.eval_menu_time_ist or now.astimezone(INDIA).strftime("%H:%M")
+
+
 def is_open(r, now: datetime):
-    t = settings.eval_menu_time_ist or now.astimezone(INDIA).strftime("%H:%M")
+    t = menu_time(now)
     if r.closed:
         return False
     if r.opens < r.closes:
