@@ -138,6 +138,12 @@ stateDiagram-v2
 
 ## 6. Genie and delivery
 
+The local build accepts common Roman Hindi food phrases and replies in English. In [intent.py](backend/app/genie/intent.py), “ke andar” sets a strict upper bound and “moongphali bilkul nahi” excludes peanuts. Short quantity changes and swaps can bypass the provider. The model can propose one cart change. It has no checkout action.
+
+[Chat](backend/app/api/chat.py) and the [controller](backend/app/genie/controller.py) use the same approval check. “Haan?” invalidates the pending quote and prompts for clarification. “Haan, lekin do kar do” requests an edit. “Haan, confirm kar do” can advance one stage with the current approval. The commerce service rechecks the cart and quote during placement.
+
+Browsing ranks eligible choices by ETA. A tie favours breakfast items from 05:00 to 10:59 IST, snacks from 16:00 to 18:59 and rice or thali dishes at other times. Price and dish ID break remaining ties. This heuristic uses dish names and leaves eligibility unchanged.
+
 **Runtime.** Revision `0003` adds `chats` and `chat_turns` with per-owner row policies. Each submitted message has a unique ID within the account. A short database transaction reserves the turn for 50 seconds. The worker has 35 seconds and a maximum of eight tool calls. It continues after a browser disconnect. A duplicate request returns 409 and the client reads the persisted history and latest cart. Only the 40 most recent turns are returned.
 
 The controller creates a two-minute bearer credential for the signed-in owner, stores its digest and removes it on exit. It connects to the same HTTP MCP route as external clients. A single optional OpenAI-compatible model can propose one validated `Change` per language turn. An empty model name selects the limited development parser. Exact approvals, declines, cart controls, tracking and cancellation follow deterministic paths. The UI receives a fresh approval handle per stage. The controller retains both MCP checkout identifiers. When a turn abandons a preview, the chat transaction revokes only that owner's matching quote before attempting any new edit.
