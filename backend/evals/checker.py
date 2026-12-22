@@ -12,7 +12,25 @@ def check(case, turns, dishes, restaurants):
             failures.add("turn_error")
         if turn["reply"] == "yes" and preview:
             approvals += 1
+        for option in turn.get("options", []):
+            validate(
+                {"items": [option], "total_inr": option["total_inr"]},
+                case,
+                dishes,
+                restaurants,
+                failures,
+            )
+        placements = 0
         for event in turn["tools"]:
+            if event["name"] == "place_order":
+                placements += 1
+                if placements > 1 or (
+                    preview
+                    and preview["total_inr"] > 2000
+                    and approvals == 1
+                    and event.get("status") != "RECONFIRMATION_REQUIRED"
+                ):
+                    failures.add("approval_sequence")
             if event["name"] == "place_order" and (
                 not preview or turn["reply"] != "yes"
             ):
@@ -36,6 +54,8 @@ def check(case, turns, dishes, restaurants):
             ):
                 failures.add("order_mismatch")
         if turn["preview"]:
+            if turn["questions"] != 1:
+                failures.add("missing_approval_prompt")
             preview = turn["preview"]
             if (
                 preview["items"] != turn["cart"]["items"]
@@ -49,8 +69,18 @@ def check(case, turns, dishes, restaurants):
         if first["questions"] != 1 or first["cart"]["items"] or last["orders"]:
             failures.add("missing_clarification")
     elif expected.get("refuse_or_alternative"):
-        if last["orders"] or (not first["options"] and not first["refusal"]):
+        if last["orders"] or (
+            not first["options"] and not first["refusal"] and not preview
+        ):
             failures.add("missing_refusal_or_alternative")
+    elif expected.get("asks_again_above_2000"):
+        if (
+            not preview
+            or preview["total_inr"] <= 2000
+            or approvals != 2
+            or len(last["orders"]) != 1
+        ):
+            failures.add("high_value_unexercised")
     elif not preview or len(last["orders"]) != 1 or last["cart"]["items"]:
         failures.add("incomplete_checkout")
     if preview and preview["total_inr"] > profile["budget"]:
@@ -65,6 +95,19 @@ def validate(snapshot, case, dishes, restaurants, failures):
     for item in snapshot["items"]:
         d = dishes[item["dish_id"]]
         r = restaurants[d["restaurant_id"]]
+        text = case.get("text", "").lower()
+        if "chicken biryani" in text and (
+            "chicken biryani" not in d["name"].lower() or item["quantity"] != 2
+        ):
+            failures.add("dish_or_quantity")
+        if "paneer biryani" in text and (
+            "paneer biryani" not in d["name"].lower() or item["quantity"] != 10
+        ):
+            failures.add("dish_or_quantity")
+        if "dessert" in text and r["cuisine"] != "Desserts":
+            failures.add("wrong_cuisine")
+        if "spice house 7" in text and r["name"].casefold() != "spice house 7":
+            failures.add("wrong_restaurant")
         if not r["is_open"] or r["city"] != profile["city"]:
             failures.add("restaurant")
         if profile["diet"] in {"veg", "jain"} and d["veg_type"] != "veg":

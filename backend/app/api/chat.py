@@ -64,6 +64,7 @@ async def history(user_id: CurrentUser, response: Response):
             raise HTTPException(503, "Cart unavailable")
     return public_state(state) | {
         "model": settings.genie_model or "Local rules",
+        "eval_menu_time_ist": settings.eval_menu_time_ist,
         "cart": result.structuredContent,
         "busy": busy,
         "turns": [

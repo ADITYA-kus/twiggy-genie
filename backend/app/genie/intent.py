@@ -196,6 +196,9 @@ async def propose(text, context):
             k: (data.get("usage") or {}).get(k)
             for k in ("prompt_tokens", "completion_tokens")
         }
+        usage["cached_tokens"] = (
+            (data.get("usage") or {}).get("prompt_tokens_details") or {}
+        ).get("cached_tokens", 0)
     change.limits = limits.tighten(change.limits)
     if "spicy" in t and "less spicy" not in t and "not spicy" not in t:
         change.min_spice = max(3, change.min_spice)

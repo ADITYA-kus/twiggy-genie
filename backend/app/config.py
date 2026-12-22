@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     genie_model: str = ""
     genie_api_key: SecretStr = SecretStr("")
     genie_base_url: str = "https://api.openai.com/v1"
+    eval_menu_time_ist: str = Field("", pattern=r"^(?:([01]\d|2[0-3]):[0-5]\d)?$")
 
     @property
     def db_url(self) -> str:

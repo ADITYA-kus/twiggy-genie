@@ -1,4 +1,4 @@
-"""Run the fixed Day 3 pilot on localhost. Never export cookies, addresses or raw messages."""
+"""Run a pilot or official cases locally. Omit cookies, addresses and raw messages."""
 
 import argparse
 import asyncio
@@ -67,24 +67,30 @@ async def orders(client):
         return results
 
 
-async def exercise(case, row):
+async def exercise(case, row, live=False):
     async with httpx.AsyncClient(
         base_url=BASE,
         headers={"Origin": BASE, "X-Twiggy": "web"},
         timeout=45,
         trust_env=False,
     ) as client:
-        auth = await client.post(
-            "/api/auth/signup",
-            json={
-                "email": f"{uuid4()}@example.com",
-                "password": secrets.token_urlsafe(16),
-                "profile": case["profile"] | {"address": "Test block"},
-            },
-        )
+        signup = {
+            "email": f"{uuid4()}@example.com",
+            "password": secrets.token_urlsafe(16),
+            "profile": case["profile"] | {"address": "Test block"},
+        }
+        for attempt in range(2):
+            auth = await client.post("/api/auth/signup", json=signup)
+            if auth.status_code != 429 or attempt:
+                break
+            # Only retry rejected signup requests, never a cart mutation.
+            await asyncio.sleep(int(auth.headers.get("retry-after", "60")) + 1)
         auth.raise_for_status()
         initial = (await client.get("/api/chat")).raise_for_status().json()
         row["model"] = initial["model"]
+        row["menu_time_ist"] = initial.get("eval_menu_time_ist") or "wall clock"
+        if live and row["model"] == "Local rules":
+            raise RuntimeError("Live model required")
         approval = None
         for step in range(3):
             start = perf_counter()
@@ -93,8 +99,11 @@ async def exercise(case, row):
                 "text": "yes" if step else case["text"],
                 "approval": approval,
             }
-            res = await client.post("/api/chat", json=request)
-            elapsed = round(1000 * (perf_counter() - start))
+            try:
+                res = await client.post("/api/chat", json=request)
+            finally:
+                elapsed = round(1000 * (perf_counter() - start))
+                row["latency_ms"] = row.get("latency_ms", 0) + elapsed
             res.raise_for_status()
             events = [
                 (a[7:], json.loads(b[6:]))
@@ -116,7 +125,14 @@ async def exercise(case, row):
                         s in text.lower()
                         for s in ["couldn’t find", "cannot", "can’t", "unable"]
                     ),
-                    "options": len(done["options"]),
+                    "options": [
+                        {
+                            "dish_id": d["dish_id"],
+                            "quantity": d["quantity"],
+                            "total_inr": d["price_inr"] * d["quantity"],
+                        }
+                        for d in done["options"]
+                    ],
                     "preview": summary(preview) if preview else None,
                     "cart": summary(cart),
                     "orders": await orders(client),
@@ -143,7 +159,37 @@ def revision():
     }
 
 
-async def run(output):
+def metrics(rows):
+    calls = [r["turns"][0]["usage"] if r["turns"] else {} for r in rows]
+    known = [u for u in calls if u.get("prompt_tokens") and u.get("completion_tokens")]
+    prompt = sum(u["prompt_tokens"] for u in known)
+    cached = sum(u.get("cached_tokens", 0) for u in known)
+    completion = sum(u["completion_tokens"] for u in known)
+    standard = all(r.get("model") == "gpt-5.4-mini" for r in rows)
+    local = all(r.get("model") == "Local rules" for r in rows)
+    cost = round(
+        ((prompt - cached) * 0.75 + cached * 0.075 + completion * 4.50) / 1_000_000, 8
+    )
+    return {
+        "provider_responses_with_usage": len(known),
+        "input_tokens": prompt,
+        "cached_input_tokens": cached,
+        "output_tokens": completion,
+        "model_cost_usd": 0
+        if local
+        else cost
+        if standard and len(known) == len(rows)
+        else None,
+        "known_usage_cost_usd": cost if standard else None,
+        "price_assumption": "No provider calls"
+        if local
+        else "Standard USD per million tokens, input 0.75, cached 0.075, output 4.50"
+        if standard
+        else "Unknown",
+    }
+
+
+async def run(output, ids=IDS, live=False):
     if make_url(engine.url).host not in {"127.0.0.1", "localhost"}:
         raise RuntimeError("Local database only")
     async with Session() as db:
@@ -151,24 +197,26 @@ async def run(output):
             raise RuntimeError("Start the official Compose overlay first")
     cases, dishes, restaurants = map(load, ["intents", "dishes", "restaurants"])
     rows = []
-    for key in IDS:
+    source = revision()
+    for key in ids:
         case = cases[key]
         case["profile"].setdefault("budget", 1000)
         row = {"id": key, "turns": []}
         rows.append(row)
         try:
-            await exercise(case, row)
+            await exercise(case, row, live)
             row["failures"] = check(case, row["turns"], dishes, restaurants)
+            if live and not row["turns"][0]["usage"].get("prompt_tokens"):
+                row["failures"].append("live_usage_missing")
         except Exception as error:  # noqa: BLE001 - keep every attempted case in denominator
             row["failures"] = [type(error).__name__]
-        print(key, row["failures"] or "pass")
+        print(key, row["failures"] or "pass", flush=True)
     turns = [t for r in rows for t in r["turns"]]
-    local = all(r.get("model") == "Local rules" for r in rows)
     report = {
         "dataset": "twiggy_genie_v1",
-        "scope": "Local Day 3 pilot",
+        "scope": "Local Docker HTTP MCP with live provider" if live else "Local pilot",
         "utc": datetime.now(UTC).isoformat(),
-        **revision(),
+        **source,
         "settings": {
             "missing_budget_inr": 1000,
             "approval": "yes only after a displayed quote for an order case",
@@ -178,12 +226,9 @@ async def run(output):
         "passed": sum(not r["failures"] for r in rows),
         "violations": dict(Counter(f for r in rows for f in r["failures"])),
         "mean_tool_calls_per_case": sum(len(t["tools"]) for t in turns) / len(rows),
-        "mean_chat_latency_ms_per_case": sum(t["latency_ms"] for t in turns)
+        "mean_chat_latency_ms_per_case": sum(r.get("latency_ms", 0) for r in rows)
         / len(rows),
-        "model_cost_usd": 0 if local else None,
-        "price_assumption": "No provider calls"
-        if local
-        else "Provider pricing unavailable. See token usage by turn.",
+        **metrics(rows),
         "cases": rows,
     }
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -195,8 +240,19 @@ async def run(output):
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--live", action="store_true", help="Require provider usage for each request"
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--all", action="store_true")
+    group.add_argument("--ids", type=int, nargs="+", choices=range(1, 41))
+    args = parser.parse_args()
     try:
-        return await run(parser.parse_args().output)
+        return await run(
+            args.output,
+            range(1, 41) if args.all else list(dict.fromkeys(args.ids or IDS)),
+            args.live,
+        )
     finally:
         await engine.dispose()
 

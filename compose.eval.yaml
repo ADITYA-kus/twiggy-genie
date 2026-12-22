@@ -1,0 +1,4 @@
+services:
+  app:
+    environment:
+      EVAL_MENU_TIME_IST: "20:00"

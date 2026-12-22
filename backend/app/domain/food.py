@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.config import settings
+
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
@@ -76,7 +78,7 @@ def eligible(diet, excluded, dish):
 
 
 def is_open(r, now: datetime):
-    t = now.astimezone(INDIA).strftime("%H:%M")
+    t = settings.eval_menu_time_ist or now.astimezone(INDIA).strftime("%H:%M")
     if r.closed:
         return False
     if r.opens < r.closes:
