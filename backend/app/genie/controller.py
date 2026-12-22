@@ -5,8 +5,8 @@ from difflib import get_close_matches
 from types import SimpleNamespace
 from uuid import uuid4
 
-from app.domain.commerce import Limits, Refusal
-from app.domain.food import eligible
+from app.domain.commerce import Limits, Refusal, now
+from app.domain.food import eligible, menu_time
 from app.genie.intent import Change, normalized, propose
 from app.services.commerce import delivered_meals
 
@@ -19,6 +19,11 @@ YES = {
     "haan",
     "haan, confirm",
     "haan confirm",
+    "haan confirm kar do",
+    "haan, confirm kar do",
+    "haan order kar do",
+    "haan, order kar do",
+    "हाँ",
     "place order",
     "yes, place order",
 }
@@ -30,6 +35,13 @@ NO = {
     "cancel",
     "stop",
     "nahi",
+    "nahin",
+    "नहीं",
+    "nahi, rehne do",
+    "nahi rehne do",
+    "rehne do",
+    "mat karo",
+    "order mat karo",
     "don't order",
     "do not order",
 }
@@ -43,6 +55,22 @@ TOOLS = {
     "track_order": "Checked delivery",
     "cancel_order": "Cancelled the order",
 }
+
+
+def approved(text):
+    return "?" not in text and normalized(text) in YES
+
+
+def browse_rank(dish, hour):
+    """Among equally fast suggestions prefer familiar meal-time choices."""
+    if 5 <= hour < 11:
+        terms = ("idli", "dosa", "upma", "paratha")
+    elif 16 <= hour < 19:
+        terms = ("chaat", "puri", "vada", "dabeli")
+    else:
+        terms = ("rice", "thali", "biryani", "khichdi")
+    preferred = any(term in dish["name"].casefold() for term in terms)
+    return dish["eta_min"], not preferred, dish["price_inr"], dish["dish_id"]
 
 
 def asks_availability(text):
@@ -167,7 +195,9 @@ class Controller:
         limits = Limits(**state.get("limits", {})).tighten(
             Limits(**cart["constraints"])
         )
-        if text in NO:
+        if text in NO or re.search(
+            r"\b(?:confirm|order|place) mat (?:karo|karna)\b", text
+        ):
             return self.reply(
                 "declined",
                 "I stopped checkout and kept your cart. You’ll need a new preview to order.",
@@ -222,6 +252,11 @@ class Controller:
                 "I couldn’t find a recent meal that fits your current profile and menu. Would you like a different dish?",
             )
         if text in YES:
+            if not approved(message.text):
+                return self.reply(
+                    "clarify",
+                    "I haven’t placed an order. Would you like a fresh preview?",
+                )
             if not quote or str(message.approval) != quote["approval"]:
                 return self.reply(
                     "blocked",
@@ -250,6 +285,16 @@ class Controller:
                 "placed",
                 f"Simulated order placed for ₹{result['total_inr']:g}. You can track it here.",
             )
+        text = {
+            "mera order kahan hai": "track",
+            "order kaha hai": "track",
+            "order kahan hai": "track",
+            "order cancel kar do": "cancel order",
+            "preview dikhao": "preview",
+            "cart dikhao": "cart",
+            "kya available hai": "show menu",
+            "kya mil sakta hai": "show menu",
+        }.get(text, text)
         if text in {
             "track",
             "track order",
@@ -386,9 +431,29 @@ class Controller:
                     reason = "No match at the restaurant in your cart. Try another dish from its menu."
                 else:
                     reason = "No dishes fit your current diet, exclusions, budget and delivery limits."
-                if self.can_browse and change.query and not target:
+                specific_request = (
+                    quantity > 1
+                    or " from " in text
+                    or change.query.casefold()
+                    in {
+                        "dessert",
+                        "desserts",
+                        "chinese",
+                        "south indian",
+                        "north indian",
+                        "street food",
+                        "healthy",
+                        "seafood",
+                    }
+                )
+                if self.can_browse and change.query and not target and specific_request:
+                    reason += " Ask “show menu” to browse other options."
+                elif self.can_browse and change.query and not target:
                     alternatives = await self.matches(
-                        change.model_copy(update={"query": ""}), limits, None, quantity
+                        change.model_copy(update={"query": "", "action": "find"}),
+                        limits,
+                        None,
+                        quantity,
                     )
                     if alternatives:
                         unique = {}
@@ -465,6 +530,9 @@ class Controller:
                     continue
                 if round(d["price_inr"] * 100) * quantity <= remaining:
                     choices.append(dict(d, restaurant=r["name"], quantity=quantity))
+        if change.action == "find":
+            hour = int(menu_time(now())[:2])
+            return sorted(choices, key=lambda d: browse_rank(d, hour))
         return sorted(
             choices, key=lambda d: (d["eta_min"], d["price_inr"], d["dish_id"])
         )

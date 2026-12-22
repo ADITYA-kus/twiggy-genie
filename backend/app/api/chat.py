@@ -18,8 +18,7 @@ from app.db.models import Chat, ChatTurn, Order, Preview, Profile
 from app.domain import commerce as rules
 from app.domain.commerce import Command
 from app.genie.client import connect
-from app.genie.controller import YES, Controller, public_state
-from app.genie.intent import normalized
+from app.genie.controller import Controller, approved, public_state
 from app.services.commerce import transaction
 
 router = APIRouter(prefix="/api", tags=["Genie"])
@@ -104,7 +103,7 @@ async def claim(user_id, message):
             raise HTTPException(
                 409, "That preview changed. Please review the current cart."
             )
-        if quote and (normalized(message.text) not in YES or not message.approval):
+        if quote and (not approved(message.text) or not message.approval):
             # Withdraw only this conversation's approval, including on failed edits.
             await db.execute(
                 update(Preview)

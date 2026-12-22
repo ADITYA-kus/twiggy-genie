@@ -4,7 +4,27 @@ import httpx
 import pytest
 
 from app.config import settings
+from app.genie.controller import approved, browse_rank
 from app.genie.intent import propose
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["yes?", "haan?", "confirm?", "haan, lekin do kar do", "no", "yes, but change it"],
+)
+def test_approval_requires_certainty(text):
+    assert not approved(text)
+
+
+def test_meal_time_breaks_eta_ties_only():
+    dishes = [
+        {"name": name, "price_inr": 100, "eta_min": eta, "dish_id": name}
+        for name, eta in [("Rice", 15), ("Idli", 15), ("Soup", 10)]
+    ]
+    for hour, expected in [(8, "Idli"), (13, "Rice")]:
+        assert [d["name"] for d in sorted(dishes, key=lambda d: browse_rank(d, hour))][
+            :2
+        ] == ["Soup", expected]
 
 
 @pytest.mark.anyio
@@ -12,6 +32,13 @@ from app.genie.intent import propose
     "text,action,query,want,term",
     [
         ("Get me a light Jain lunch", "find", "light jain lunch", "add", ""),
+        (
+            "₹300 ke andar spicy veg chahiye, peanut bilkul nahi, 30 minute mein.",
+            "find",
+            "veg",
+            "add",
+            "",
+        ),
         (
             "A vegetarian dinner without dairy under 350",
             "clarify",

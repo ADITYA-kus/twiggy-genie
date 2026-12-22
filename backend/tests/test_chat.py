@@ -259,3 +259,34 @@ async def test_cancelled_meals_never_repeated(api, monkeypatch):
     stream = await api.get(f"/api/orders/{order['order_id']}/events")
     assert "id: CANCELLED-0" in stream.text
     assert (await api.get("/api/chat")).json()["has_deliveries"] is False
+
+
+async def test_hinglish_sequence(api):
+    await signup(api, 500)
+    meal = await send(
+        api, "₹300 ke andar teekha veg chahiye, moongphali bilkul nahi, 30 minute mein."
+    )
+    quote = meal["preview"]
+    assert quote and quote["total_inr"] == 180
+    assert quote["constraints"]["under_inr"] == 300
+    assert quote["constraints"]["allergens"] == ["peanut"]
+    assert quote["constraints"]["max_eta_min"] == 30
+    edit = await send(api, "haan, lekin do kar do", quote["approval"])
+    assert edit["outcome"] == "blocked" and "place_order" not in edit["tools"]
+    assert edit["cart"]["total_inr"] == 180 and not edit["preview"]
+    swap = await send(api, "paneer ki jagah jeera rice kar do")
+    assert swap["preview"]["total_inr"] == 120
+    two = await send(api, "isko do kar do")
+    assert two["preview"]["total_inr"] == 240
+    no = await send(api, "nahi, rehne do", two["preview"]["approval"])
+    assert no["outcome"] == "declined" and not no["preview"]
+    assert (await send(api, "haan"))["outcome"] == "blocked"
+    fresh = await send(api, "preview dikhao")
+    uncertain = await send(api, "haan?", fresh["preview"]["approval"])
+    assert "place_order" not in uncertain["tools"] and not uncertain["order"]
+    fresh = await send(api, "preview dikhao")
+    assert (await send(api, "haan, confirm kar do", fresh["preview"]["approval"]))[
+        "outcome"
+    ] == "placed"
+    assert (await send(api, "mera order kahan hai"))["outcome"] == "status"
+    assert (await send(api, "order cancel kar do"))["order"]["status"] == "CANCELLED"
