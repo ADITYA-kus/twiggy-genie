@@ -59,8 +59,15 @@ type Snapshot = {
   busy: boolean;
   options: Option[];
   model: string;
+  eval_menu_time_ist?: string;
   limits: Limits;
-  order: { status: string; total_inr: number } | null;
+  order: {
+    order_id: string;
+    status: string;
+    total_inr: number;
+    minutes_left?: number;
+    timeline?: { status: string; at: string }[];
+  } | null;
 };
 type Props = {
   city: string;
@@ -80,6 +87,41 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
   const [now, tick] = useState(Date.now);
   const feed = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
+  const [connection, showConnection] = useState("");
+  const orderId = data?.order?.order_id;
+  const terminal = ["DELIVERED", "CANCELLED"].includes(
+    data?.order?.status ?? "",
+  );
+  useEffect(() => {
+    if (!orderId || terminal) {
+      showConnection("");
+      return;
+    }
+    const source = new EventSource(
+      "/api/orders/" + encodeURIComponent(orderId) + "/events",
+    );
+    showConnection("Connecting…");
+    source.addEventListener("order", (event) => {
+      const receipt = JSON.parse(event.data);
+      if (receipt.order_id !== orderId) return;
+      set((old) =>
+        old?.order?.order_id === orderId ? { ...old, order: receipt } : old,
+      );
+      showConnection("Live");
+      if (["DELIVERED", "CANCELLED"].includes(receipt.status)) source.close();
+    });
+    source.addEventListener("expired", () => {
+      source.close();
+      showConnection("Session ended. Sign in again.");
+    });
+    source.onerror = () =>
+      showConnection(
+        source.readyState === EventSource.CLOSED
+          ? "Tracking paused. Refresh to reconnect."
+          : "Reconnecting…",
+      );
+    return () => source.close();
+  }, [orderId, terminal]);
   async function load() {
     try {
       const response = await fetch("/api/chat", { cache: "no-store" });
@@ -105,7 +147,7 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
   }, [data]);
   useEffect(() => {
     if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
-  }, [pending, data]);
+  }, [pending, data?.turns]);
   async function send(input: string) {
     const text = input.trim();
     if (!data || data.busy || !text || sending.current) return;
@@ -331,7 +373,11 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
             </button>
           </form>
           {error && <p role="alert">{error}</p>}
-          <small>{data.model} · Simulated orders only</small>
+          <small>
+            {data.model} · Simulated orders only
+            {data.eval_menu_time_ist &&
+              " · Test menu at " + data.eval_menu_time_ist + " IST"}
+          </small>
         </div>
         <aside>
           <div className="basket">
@@ -439,7 +485,27 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
           {data.order && (
             <div className="basket receipt">
               <b>Last order · {money(data.order.total_inr)}</b>
-              <div>{data.order.status.replaceAll("_", " ")}</div>
+              <div aria-live="polite">
+                {data.order.status.replaceAll("_", " ")}
+                {!terminal &&
+                  data.order.minutes_left != null &&
+                  " · " + data.order.minutes_left + " min left"}
+                {connection && <small>{connection}</small>}
+              </div>
+              <ol className="journey">
+                {data.order.timeline?.map((step) => (
+                  <li key={step.status}>
+                    <Check size={14} />
+                    {step.status.toLowerCase().replaceAll("_", " ")}
+                    <time dateTime={step.at}>
+                      {new Date(step.at).toLocaleTimeString("en-IN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                  </li>
+                ))}
+              </ol>
               <div className="flex gap-4">
                 <button
                   className="link"
@@ -458,6 +524,22 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+          {!cart.items.length && data.order && (
+            <div className="basket receipt">
+              <b>Want a favourite again?</b>
+              <div>
+                Check a past delivery against today’s menu and your current
+                limits.
+              </div>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => send("Review my usual")}
+              >
+                Review my usual
+              </button>
             </div>
           )}
         </aside>

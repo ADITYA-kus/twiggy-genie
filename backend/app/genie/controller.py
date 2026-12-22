@@ -7,6 +7,7 @@ from uuid import uuid4
 from app.domain.commerce import Limits, Refusal
 from app.domain.food import eligible
 from app.genie.intent import Change, normalized, propose
+from app.services.commerce import delivered_meals
 
 YES = {
     "yes",
@@ -69,7 +70,8 @@ def permitted(dish, limits):
 
 
 class Controller:
-    def __init__(self, state, profile, emit):
+    def __init__(self, state, profile, emit, user_id):
+        self.user_id = user_id
         self.state = state
         self.profile = profile
         self.emit = emit
@@ -141,6 +143,55 @@ class Controller:
             return self.reply(
                 "declined",
                 "I stopped checkout and kept your cart. You’ll need a new preview to order.",
+            )
+        if text in {
+            "my usual",
+            "review my usual",
+            "order my usual",
+            "reorder",
+            "repeat my order",
+        }:
+            if lines:
+                return self.reply(
+                    "blocked",
+                    "Your cart already has items. Empty it before repeating a meal.",
+                )
+            state.pop("options", None)
+            meals = await delivered_meals(self.user_id)
+            if not meals:
+                return self.reply(
+                    "clarify",
+                    "I don’t have a delivered meal to repeat yet. What would you like?",
+                )
+            # The same transaction that adds the basket checks current restrictions.
+            # A rejected candidate leaves the cart unchanged. Try distinct meals only.
+            tried = set()
+            for order_id, items in meals:
+                if tuple(items) in tried:
+                    continue
+                tried.add(tuple(items))
+                try:
+                    await self.call(
+                        "add_to_cart",
+                        dish_id=items[0][0],
+                        reorder_id=str(order_id),
+                        constraints=limits.model_dump(),
+                        expected_cart_version=cart["cart_version"],
+                    )
+                except Refusal as error:
+                    if error.detail["code"] in {
+                        "CART_VERSION_MISMATCH",
+                        "INTERNAL_ERROR",
+                        "INVALID_REORDER",
+                    }:
+                        raise
+                    if len(tried) >= 3:
+                        break
+                    continue
+                return await self.preview()
+            return self.reply(
+                "refused",
+                "I couldn’t find a recent meal that fits your current profile and menu. Would you like a different dish?",
             )
         if text in YES:
             if not quote or str(message.approval) != quote["approval"]:

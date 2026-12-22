@@ -11,6 +11,7 @@ from starlette.routing import Route
 
 from app.api.chat import router as chat_router
 from app.api.commerce import router as commerce_router
+from app.api.events import router as events_router
 from app.api.identity import DB, CurrentUser, router
 from app.config import settings
 from app.db.session import engine
@@ -29,6 +30,7 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(router)
 app.include_router(commerce_router)
+app.include_router(events_router)
 app.include_router(chat_router)
 app.router.routes.append(Route("/mcp", AuthenticatedMCP()))
 

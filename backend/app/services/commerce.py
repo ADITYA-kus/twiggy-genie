@@ -1,5 +1,6 @@
 """One transaction per operation. Profile locks serialize all writes for one owner."""
 
+from collections import Counter
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
@@ -190,11 +191,61 @@ async def view(user_id):
         return (await current_candidate(db, profile, cart)).basket()
 
 
+async def delivered_meals(user_id):
+    """Rank whole baskets by frequency, breaking ties by most recent delivery."""
+    async with transaction(user_id) as db:
+        recent = (
+            select(Order.id, Order.delivery_at)
+            .where(
+                Order.user_id == user_id,
+                Order.cancelled_at.is_(None),
+                Order.delivery_at <= rules.now(),
+            )
+            .order_by(Order.delivery_at.desc(), Order.id)
+            .limit(50)
+            .subquery()
+        )
+        rows = await db.scalars(
+            select(OrderItem)
+            .join(recent, OrderItem.order_id == recent.c.id)
+            .order_by(recent.c.delivery_at.desc(), recent.c.id, OrderItem.dish_id)
+        )
+        meals = {}
+        for item in rows:
+            meals.setdefault(item.order_id, []).append((item.dish_id, item.quantity))
+        frequencies = Counter(tuple(lines) for lines in meals.values())
+        return sorted(meals.items(), key=lambda meal: -frequencies[tuple(meal[1])])
+
+
+async def repeat_lines(db, user_id, command, old):
+    if old or command.mode != "add" or command.quantity != 1 or command.replace_dish_id:
+        raise Refusal("INVALID_REORDER", "Start with an empty cart to repeat a meal.")
+    rows = await db.scalars(
+        select(OrderItem)
+        .join(Order)
+        .where(
+            Order.user_id == user_id,
+            Order.id == command.reorder_id,
+            Order.cancelled_at.is_(None),
+            Order.delivery_at <= rules.now(),
+        )
+        .order_by(OrderItem.dish_id)
+    )
+    items = {row.dish_id: row.quantity for row in rows}
+    if not items or next(iter(items)) != command.dish_id:
+        raise Refusal("NOT_FOUND", "No matching delivered meal.", status=404)
+    return items
+
+
 async def edit(user_id, command: Edit):
     async with transaction(user_id) as db:
         profile, cart = await locked_cart(db, user_id, command.expected_cart_version)
         old = await quantities(db, user_id)
-        items = command.candidate(old)
+        items = (
+            await repeat_lines(db, user_id, command, old)
+            if command.reorder_id
+            else command.candidate(old)
+        )
         limits = Limits(**cart.constraints).tighten(command.constraints)
         proposed = await evaluate(db, profile, cart, items, limits)
         # Permit removal even when other lines are quarantined after a profile change.

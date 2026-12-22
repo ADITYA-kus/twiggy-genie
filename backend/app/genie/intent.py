@@ -91,7 +91,9 @@ def local_change(t):
     ]
     number = r"(\d+|" + "|".join(words) + r")\b"
     count = re.search(
-        r"(?:^|make (?:it|that) |for |add |order |set .*? to |quantity )" + number, t
+        r"(?:^|make (?:it|that) |for |add |order |get me |set .*? to |quantity )"
+        + number,
+        t,
     )
     n = (
         (words.index(count[1]) if count[1] in words else int(count[1]))
@@ -117,7 +119,7 @@ def local_change(t):
     milder = "milder" in t or "less spicy" in t
     search = re.split(r" for | with ", t)[-1] if action == "swap" else t
     dish = re.search(
-        r"\b(?:kadai paneer|paneer biryanis?|paneer|jeera rice|rice|masala dosa|dosa|plain idli|idli|prawn curry|egg fried rice|chicken biryani|biryani|chicken|prawn|chaat|tikka|noodles|pizza|burger|chinese|south indian|north indian|dessert|dal|roti|[dr]\d+)\b",
+        r"\b(?:kadai paneer|paneer biryanis?|paneer|jeera rice|rice|masala dosa|dosa|plain idli|idli|prawn curry|egg fried rice|chicken biryanis?|biryani|chicken|prawn|chaat|tikka|noodles|pizza|burger|chinese|south indian|north indian|dessert|dal|roti|[dr]\d+)\b",
         search,
     )
     query = dish[0].removesuffix("s") if dish and not milder else ""
@@ -142,8 +144,63 @@ def local_change(t):
     )
 
 
+def meal_request(t, change):
+    """Keep dietary filters out of literal catalogue queries. Never infer consent."""
+    if re.search(
+        r"\b(?:do not|don't|don’t|never|stop|cancel|avoid)\s+(?:order|add|buy|place)\b",
+        t,
+    ):
+        return Change(action="clarify", limits=change.limits)
+    if change.action not in {"add", "find", "clarify"}:
+        return change
+    source = re.search(r"\b(?:order|get food|pick something) from ([^,;.!?]+)", t)
+    if source:
+        name = re.split(r"\s+(?:under|within|without|for)\s+", source[1])[0].strip()
+        if name and len(name) <= 100:
+            change.query = name
+            change.action = "add"
+        return change
+    query = change.query.strip().casefold()
+    query = re.sub(
+        r"\b(?:without|excluding|under|within|no|allergic to)\b.*", "", query
+    )
+    query = re.sub(
+        r"\b(?:\w+[- ]free|light|meal|food|breakfast|lunch|dinner|vegetarian|jain|spicy|something|options?)\b",
+        "",
+        query,
+    )
+    query = " ".join(query.strip(" ,").split())
+    if query.endswith("biryanis"):
+        query = query[:-1]
+    explicit = local_change(t)
+    browsing = re.search(
+        r"\b(?:show|find|suggest|search|options|recommend|what|list|browse|any|can i|do you)\b",
+        t,
+    )
+    if browsing:
+        change.action = "find"
+    elif explicit.action == "add" and re.search(
+        r"\b(?:order|get me|i want|please|lunch|dinner|breakfast|food|dessert|for two)\b",
+        t,
+    ):
+        change.action = "add"
+    if explicit.quantity is not None and explicit.action == "add":
+        change.quantity = explicit.quantity
+    if not query or query in {"veg", "vegetarian"}:
+        query = explicit.query
+    change.query = query
+    return change
+
+
 PROMPT = """Parse the latest user message into one change via propose_change.
 Use find to show options. Use add for a request to get food or order a meal.
+An add only prepares an editable preview. The user will approve separately.
+For a dish name alone, a meal with dietary filters or a specific food request use add.
+The catalogue will check ingredients, availability and price even when a request may be unsafe.
+Never treat an empty options list as a reason to ask. Use clarify for a vague request without constraints.
+Leave query empty for generic meals and diets. Never search for adjectives or allergy restrictions.
+For 'a mild breakfast under 250' the query is empty. For 'two tacos' use query taco and quantity 2.
+For a named restaurant retain its complete name including any number.
 Use set for absolute quantity edits, swap for replacements, remove to delete a line.
 Use clarify for vague requests or unsupported actions. Never infer a purchase approval.
 query is only a literal dish, restaurant or cuisine substring, empty for a general request.
@@ -200,6 +257,8 @@ async def propose(text, context):
             (data.get("usage") or {}).get("prompt_tokens_details") or {}
         ).get("cached_tokens", 0)
     change.limits = limits.tighten(change.limits)
+    if not context.get("cart"):
+        change = meal_request(t, change)
     if "spicy" in t and "less spicy" not in t and "not spicy" not in t:
         change.min_spice = max(3, change.min_spice)
     return change, usage

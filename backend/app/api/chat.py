@@ -171,7 +171,7 @@ async def chat(user_id: CurrentUser, message: Message):
     def emit(kind, data):
         queue.put_nowait(f"event: {kind}\ndata: {json.dumps(data)}\n\n")
 
-    agent = Controller(state, profile, emit)
+    agent = Controller(state, profile, emit, user_id)
     # A browser reload must not cancel a committed tool call or lose its turn.
     task = asyncio.create_task(process(user_id, message, agent, queue))
     running.add(task)

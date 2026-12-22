@@ -222,3 +222,16 @@
     padding: 10px;
   }
 }
+.journey li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.journey time {
+  margin-left: auto;
+  color: #546359;
+  font-size: 12px;
+}

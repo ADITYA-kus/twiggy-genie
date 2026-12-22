@@ -77,6 +77,7 @@ class Limits(Command):
 
 class Edit(Command):
     dish_id: Label
+    reorder_id: UUID | None = None
     quantity: Quantity = 1
     mode: Mode = "add"
     replace_dish_id: Label | None = None

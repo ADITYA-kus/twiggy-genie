@@ -155,12 +155,14 @@ async def add_to_cart(
     replace_dish_id: Label | None = None,
     constraints: Limits | None = None,
     expected_cart_version: Version | None = None,
+    reorder_id: UUID | None = None,
 ) -> Basket:
-    """Edit a single-restaurant cart. Replace swaps replace_dish_id for dish_id. Set zero removes. Constraints can only tighten until empty."""
+    """Edit one cart. Replace swaps replace_dish_id for dish_id. Set zero removes. For a delivered reorder_id, supply its first dish_id and default add settings to restore all lines into an empty cart at current prices."""
     return await commerce.edit(
         caller(ctx),
         Edit(
             dish_id=dish_id,
+            reorder_id=reorder_id,
             quantity=quantity,
             mode=mode,
             replace_dish_id=replace_dish_id,

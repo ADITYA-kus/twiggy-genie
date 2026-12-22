@@ -176,3 +176,63 @@ async def test_model_is_scoped_and_cannot_place(api, monkeypatch):
     b = await send(api, "yes but change it", a["preview"]["approval"])
     assert b["outcome"] == "error" and b["tools"] == ["view_cart"]
     assert called == ["propose_change", "place_order"]
+
+
+async def test_delivered_meal_rechecks_every_line_and_owned_events(api, monkeypatch):
+    await signup(api, 500)
+    await send(api, "order kadai paneer")
+    quote = (await send(api, "add jeera rice"))["preview"]
+    placed = await send(api, "yes", quote["approval"])
+    order_id = placed["order"]["order_id"]
+    path = f"/api/orders/{order_id}/events"
+    assert (await send(api, "my usual"))["outcome"] == "clarify"
+    later = commerce.now() + timedelta(hours=2)
+    monkeypatch.setattr(commerce, "now", lambda: later)
+    stream = await api.get(path, headers={"Last-Event-ID": "PLACED-14"})
+    assert (
+        stream.status_code == 200
+        and "text/event-stream" in stream.headers["content-type"]
+    )
+    receipt = json.loads(stream.text.split("data: ")[1])
+    assert receipt["status"] == "DELIVERED" and len(receipt["timeline"]) == 5
+    assert "address" not in stream.text
+    change = await api.patch(
+        "/api/profile", headers=HEADERS, json={"allergens": ["milk"]}
+    )
+    change.raise_for_status()
+    invalid = await send(api, "review my usual")
+    assert invalid["outcome"] == "refused" and not invalid["cart"]["items"]
+    (
+        await api.patch(
+            "/api/profile", headers=HEADERS, json={"allergens": [], "budget": 250}
+        )
+    ).raise_for_status()
+    assert (await send(api, "my usual"))["outcome"] == "refused"
+    (
+        await api.patch("/api/profile", headers=HEADERS, json={"budget": 500})
+    ).raise_for_status()
+    repeat = await send(api, "review my usual")
+    assert repeat["preview"]["items"] == quote["items"]
+    assert repeat["tools"] == ["view_cart", "add_to_cart", "preview_order"]
+    assert repeat["preview"]["approval"] != quote["approval"]
+    await api.post("/api/auth/logout", headers=HEADERS)
+    assert (await api.get(path)).status_code == 401
+    await signup(api, 500)
+    assert (await api.get(path)).status_code == 404
+    assert (await send(api, "my usual"))["outcome"] == "clarify"
+    other = await api.post(
+        "/api/cart", headers=HEADERS, json={"dish_id": "d1", "reorder_id": order_id}
+    )
+    assert other.status_code == 404
+
+
+async def test_cancelled_meals_never_repeated(api, monkeypatch):
+    await signup(api)
+    preview = (await send(api, "order paneer"))["preview"]
+    order = (await send(api, "yes", preview["approval"]))["order"]
+    await send(api, "cancel order")
+    later = commerce.now() + timedelta(hours=2)
+    monkeypatch.setattr(commerce, "now", lambda: later)
+    assert (await send(api, "my usual"))["outcome"] == "clarify"
+    stream = await api.get(f"/api/orders/{order['order_id']}/events")
+    assert "id: CANCELLED-0" in stream.text
