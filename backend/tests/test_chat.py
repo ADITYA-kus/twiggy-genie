@@ -63,7 +63,10 @@ async def send(api, text, approval=None, mid=None, status=200):
         for a, b in (e.splitlines() for e in response.text.strip().split("\n\n"))
     ]
     assert events[-1][0] == "done", events
+    deltas = [value for kind, value in events if kind == "delta"]
+    assert "".join(deltas) == dict(events)["text"]
     return dict(events)["done"] | {
+        "deltas": deltas,
         "answer": dict(events)["text"],
         "cart": dict(events).get("cart"),
         "tools": [d["name"] for k, d in events if k == "tool"],
@@ -90,6 +93,7 @@ async def test_reload_edit_decline_and_isolation(api):
     a = await send(api, "Order spicy veg under ₹300 in 30 minutes, no peanuts")
     assert a["preview"]["total_inr"] == 180, a
     b = (await api.get("/api/chat")).json()
+    assert len(a["deltas"]) > 1 and b["turns"][0]["answer"] == "".join(a["deltas"])
     assert b["preview"] == a["preview"] and len(b["turns"]) == 1
     assert "confirmation_id" not in b["preview"]
     c = await send(api, "yes, but make it two", b["preview"]["approval"])

@@ -75,6 +75,28 @@
 .prompts svg {
   color: var(--accent);
 }
+.chat-delivery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #eef1de;
+  color: var(--green);
+  font-size: 14px;
+}
+.chat-delivery small {
+  margin-left: auto;
+}
+.stream-caret {
+  display: inline-block;
+  vertical-align: text-bottom;
+  height: 1em;
+  margin-left: 2px;
+  border-left: 2px solid var(--green);
+}
 .compose {
   border: 1px solid #bcc6b6;
   border-radius: 18px;

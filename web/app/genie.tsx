@@ -42,7 +42,11 @@ type Preview = Cart & {
   expires_at: string;
   requires_reconfirmation: boolean;
 };
-type Turn = { text: string; answer: string; trace: { label: string }[] };
+type Turn = {
+  text: string;
+  answer: string;
+  trace: { name: string; label: string; total_inr?: number }[];
+};
 type Option = {
   dish_id: string;
   name: string;
@@ -161,7 +165,7 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
     if (!data || data.busy || !text || sending.current) return;
     sending.current = true;
     const turn: Turn = { text, answer: "", trace: [] };
-    wait(turn);
+    wait({ ...turn });
     write("");
     setError("");
     try {
@@ -200,12 +204,18 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
             case "cart":
               set((old) => old && { ...old, cart: value, preview: null });
               break;
+            case "delta":
+              turn.answer += value;
+              wait({ ...turn });
+              break;
             case "text":
+              // The saved answer replaces the draft, including after a provider fallback.
               turn.answer = value;
               wait({ ...turn });
               break;
             case "done":
               done = true;
+              wait(null);
               set(
                 (old) =>
                   old && {
@@ -281,7 +291,7 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
       </div>
       <div className="desk">
         <div className="chatbox">
-          <div className="feed" ref={feed} aria-live="polite">
+          <div className="feed" ref={feed} aria-live="polite" aria-busy={!!pending}>
             {!lines.length && (
               <div className="greeting">
                 <div className="eyebrow">
@@ -331,13 +341,19 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
                       {turn.trace.at(-1)?.label}
                     </summary>
                     {turn.trace.map((t, j) => (
-                      <div key={j}>{t.label}</div>
+                      <div key={j}>
+                        {t.label}{t.total_inr != null && " · " + money(t.total_inr)}
+                        {" "}<code>{t.name}</code>
+                      </div>
                     ))}
                   </details>
                 )}
                 <div>
                   {turn.answer ||
                     (busy ? "Checking…" : "Turn interrupted. Check your cart.")}
+                  {turn === pending && turn.answer && (
+                    <span className="stream-caret" aria-hidden="true" />
+                  )}
                 </div>
               </div>
             ))}
@@ -362,6 +378,17 @@ export default function Genie({ city, diet, budget, allergens, menu }: Props) {
                 </button>
               ))}
           </div>
+          {data.order && (
+            <div className="chat-delivery" role="status">
+              <Clock3 size={16} aria-hidden="true" />
+              <span>
+                {terminal ? "Last order" : "Delivery"} · {data.order.status.toLowerCase().replaceAll("_", " ")}
+                {!terminal && data.order.minutes_left != null &&
+                  " · " + data.order.minutes_left + " min left"}
+              </span>
+              {!terminal && <small>{connection}</small>}
+            </div>
+          )}
           <form
             className="compose"
             onSubmit={(e) => {

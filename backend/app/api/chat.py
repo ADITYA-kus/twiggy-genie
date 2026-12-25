@@ -19,6 +19,7 @@ from app.domain import commerce as rules
 from app.domain.commerce import Command
 from app.genie.client import connect
 from app.genie.controller import Controller, approved, public_state
+from app.genie.replies import stream_reply
 from app.services.commerce import transaction
 
 router = APIRouter(prefix="/api", tags=["Genie"])
@@ -160,6 +161,7 @@ async def process(user_id, message, agent, queue):
                 "error",
                 "I couldn't finish this turn. Check the current cart and track any order before retrying.",
             )
+        answer = await stream_reply(agent, answer)
         await finish(user_id, message, agent, answer)
         agent.emit("text", answer)
         agent.emit(

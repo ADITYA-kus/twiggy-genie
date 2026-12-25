@@ -12,34 +12,54 @@ from scripts.check_tracking import BASE, HEADERS, chat, signup, snapshot
 from scripts.mcp_checks import EXPECTED, call, connect
 
 
-async def menu(client):
+async def prepare(client, live=False):
     frames = []
     state = None
+    deltas = []
+    text = "Order something vegetarian under ₹500" if live else "show menu"
     start = monotonic()
     async with client.stream(
-        "POST", "/api/chat", json={"text": "show menu", "message_id": str(uuid4())}
+        "POST", "/api/chat", json={"text": text, "message_id": str(uuid4())}
     ) as response:
         response.raise_for_status()
         assert response.headers["content-type"].startswith("text/event-stream")
         async for line in response.aiter_lines():
             if line.startswith("event: "):
                 frames.append((line[7:], round(1000 * (monotonic() - start), 2)))
-            elif line.startswith("data: ") and frames[-1][0] == "done":
-                state = json.loads(line[6:])
+            elif line.startswith("data: "):
+                kind = frames[-1][0]
+                if kind == "delta":
+                    deltas.append(json.loads(line[6:]))
+                elif kind == "text":
+                    assert len(deltas) > 1 and "".join(deltas) == json.loads(line[6:])
+                elif kind == "done":
+                    state = json.loads(line[6:])
     kinds = [kind for kind, _ in frames]
     assert kinds[:2] == ["tool", "cart"] and kinds[-2:] == ["text", "done"], kinds
     if frames[-1][1] - frames[0][1] < 1:
         raise RuntimeError(
             "Chat events arrived together. Check proxy buffering and retry."
         )
-    assert state and state["outcome"] == "options" and state["options"], (
+    assert state and state["outcome"] == ("preview" if live else "options"), (
         "Check open restaurants"
     )
-    return state["options"][0]["dish_id"], frames
+    if live:
+        assert state["usage"].get("reply_stream_complete"), "Provider stream fell back"
+        times = [ms for kind, ms in frames if kind == "delta"]
+        assert times[-1] - times[0] >= 1, "Reply deltas arrived together"
+    saved = (await client.get("/api/chat")).raise_for_status().json()
+    assert saved["turns"][-1]["answer"] == "".join(deltas)
+    if live:
+        preview = state["preview"]
+        assert preview == saved["preview"] and preview["total_inr"] < 500
+    else:
+        preview = (await chat(client, "add " + state["options"][0]["dish_id"]))[
+            "preview"
+        ]
+    return preview, frames, state["usage"]
 
 
-async def tracking(client, other, dish):
-    preview = (await chat(client, "add " + dish))["preview"]
+async def tracking(client, other, preview):
     assert preview and preview["total_inr"] <= 2000
     placed = await chat(client, "yes", preview)
     assert placed["outcome"] == "placed"
@@ -109,7 +129,7 @@ async def external(client, origin):
         return sorted(EXPECTED)
 
 
-async def run(origin):
+async def run(origin, live=False):
     url = httpx.URL(origin)
     if origin != BASE and (
         url.scheme != "https"
@@ -136,13 +156,14 @@ async def run(origin):
         try:
             state = (await client.get("/api/chat")).raise_for_status().json()
             assert not state["eval_menu_time_ist"] and state["model"] != "Local rules"
-            dish, frames = await menu(client)
-            updates = await tracking(client, other, dish)
+            preview, frames, usage = await prepare(client, live)
+            updates = await tracking(client, other, preview)
             tools = await external(other, origin)
             return {
                 "origin": origin,
                 "model": state["model"],
                 "chat_events_ms": frames,
+                "usage": usage,
                 "resumed_order_events": updates,
                 "cross_user_http": 404,
                 "mcp_tools": tools,
@@ -156,7 +177,12 @@ async def run(origin):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--origin", default=BASE)
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Make billable model requests and verify incremental reply delivery",
+    )
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Run without Python optimization to enable checks")
-    print(json.dumps(asyncio.run(run(args.origin.rstrip("/"))), indent=2))
+    print(json.dumps(asyncio.run(run(args.origin.rstrip("/"), args.live)), indent=2))

@@ -172,14 +172,19 @@ def metrics(rows):
         ((prompt - cached) * 0.75 + cached * 0.075 + completion * 4.50) / 1_000_000, 8
     )
     return {
-        "provider_responses_with_usage": len(known),
+        "provider_responses_with_usage": len(known)
+        + sum("reply_tokens" in u for u in known),
+        "streamed_replies": sum(bool(u.get("reply_stream_complete")) for u in calls),
+        "reply_fallbacks": sum(u.get("reply_stream_complete") is False for u in calls),
         "input_tokens": prompt,
         "cached_input_tokens": cached,
         "output_tokens": completion,
         "model_cost_usd": 0
         if local
         else cost
-        if standard and len(known) == len(rows)
+        if standard
+        and len(known) == len(rows)
+        and not any(u.get("reply_usage_missing") for u in known)
         else None,
         "known_usage_cost_usd": cost if standard else None,
         "price_assumption": "No provider calls"
