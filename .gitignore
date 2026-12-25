@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .env
+genie-usage.sqlite3*
 .env.*
 !.env.example
 node_modules/

@@ -1,0 +1,28 @@
+[Unit]
+Description=Twiggy Genie
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=twiggy
+WorkingDirectory=/opt/twiggy/backend
+EnvironmentFile=/etc/twiggy.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=WEB_DIR=/opt/twiggy/web/out
+Environment=GENIE_USAGE_FILE=/var/lib/twiggy/usage.db
+Environment=GENIE_DAILY_CALLS=300
+Environment=MCP_INTERNAL_URL=http://127.0.0.1:8000/mcp
+Environment=DATABASE_URL=postgresql+asyncpg://twiggy@/twiggy?host=/var/run/postgresql
+ExecStart=/opt/twiggy/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+StateDirectory=twiggy
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

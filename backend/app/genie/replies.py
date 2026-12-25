@@ -7,6 +7,7 @@ import re
 import httpx
 
 from app.config import settings
+from app.genie.quota import available
 
 
 def choices(agent, answer):
@@ -75,7 +76,7 @@ async def stream_reply(agent, answer):
     # Confirmation, refusal, status and local rule turns never need another model.
     allowed = choices(agent, answer) if agent.usage.get("prompt_tokens") else []
     prefix = ""
-    if allowed:
+    if allowed and await available():
         agent.usage["reply_usage_missing"] = True
         valid = True
         try:

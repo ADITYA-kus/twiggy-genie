@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     mcp_internal_url: str = ""
     genie_model: str = ""
     genie_api_key: SecretStr = SecretStr("")
+    genie_daily_calls: int = Field(0, ge=0)
+    genie_usage_file: Path = Path("genie-usage.sqlite3")
     genie_base_url: str = "https://api.openai.com/v1"
     eval_menu_time_ist: str = Field("", pattern=r"^(?:([01]\d|2[0-3]):[0-5]\d)?$")
 

@@ -2,6 +2,40 @@
 
 Twiggy finds dishes that fit a user's diet, allergens, budget and delivery time. External MCP clients and REST callers can assemble a cart, preview the total, place a simulated order and track or cancel it.
 
+The public Streamable HTTP endpoint is `https://13.127.146.176/mcp`. Use `https://13.127.146.176` as `$origin` in the signup and [token examples](#connect-an-mcp-client) to use the hosted catalogue.
+
+## Test logins and feature status
+
+Each reviewer creates a separate login. On **Create your profile**, enter a unique email such as `review-<random digits>@example.com`, choose a temporary password of at least eight characters and use a fictional address. No inbox verification is required. Select **Start chatting**. Sign out, then sign in with the same email and password to check persistence. Use a second private window or browser profile with a different email to test isolation. MCP clients use [fresh bearer tokens](#connect-an-mcp-client).
+
+| Test profile | City | Diet | Exclusions | Budget | Check |
+|---|---|---|---|---:|---|
+| A | Bengaluru | Vegetarian | peanut | ₹300 | Request spicy food within 30 minutes and double the quantity. Check the limit. |
+| B | Bengaluru | Vegetarian | peanut | ₹4,000 | Choose an available item and raise the quantity to a total between ₹2,001 and ₹4,000. Check both approvals. |
+
+For a ready-to-use test login, this PowerShell example registers profile A through the same API as the signup form and displays its new credentials in your terminal. Run only against your own instance. Keep these temporary credentials private.
+
+```powershell
+$origin = 'http://127.0.0.1:8010'
+$login = @{ email = "review-$([guid]::NewGuid())@example.com"; password = [guid]::NewGuid().ToString('N') }
+$profile = @{ city = 'Bengaluru'; address = 'Test block'; diet = 'veg'; allergens = @('peanut'); budget = 300 }
+$body = ($login + @{profile = $profile}) | ConvertTo-Json
+$headers = @{ Origin = $origin; 'X-Twiggy' = 'web' }
+Invoke-RestMethod "$origin/api/auth/signup" -Method Post -Headers $headers -ContentType application/json -Body $body -ErrorAction Stop | Out-Null
+$login
+```
+
+| Area | Implementation and checks |
+|---|---|
+| M1 · Auth | Email login, editable profile, per-user data and [isolation tests](backend/tests/test_day1.py) |
+| M2 · Commerce | Official menu, cuisine, vegetarian, price, rating and ETA filters, distance-based travel, closed-shop rules and [simulated lifecycle](backend/tests/test_commerce.py) |
+| M3 · MCP | Eight typed tools, per-user bearer auth, five-minute confirmation IDs and [SDK checkout](backend/scripts/check_release.py) |
+| M4 · Agent | Multi-turn edits, one clarification for ambiguous targets and preview before explicit approval in [chat tests](backend/tests/test_chat.py) |
+| M5 · Guardrails | Diet, allergens, budget, second approval above ₹2,000 and [untrusted description handling](backend/tests/test_catalogue.py) |
+| M6 · Evals | All 40 official pairs, including failures, with tool calls, safety, latency and estimated cost below |
+| G1–G3 | Incremental replies and expandable tool traces, delivered-meal history and live in-chat tracking with reconnect |
+| Optional | Hinglish and time-of-day ranking implemented. Voice, shared group ordering and weather suggestions are absent. |
+
 ## Start locally
 
 Run Docker Desktop with Linux containers. In a fresh checkout, generate the local configuration once from the project root. This PowerShell example uses Python to write a random password and refuses to overwrite an existing `.env`. Alternatively, copy [.env.example](.env.example) and set the same URL-safe database password in both places.
@@ -145,8 +179,4 @@ uv run python -m scripts.check_release --origin https://your-app.example
 
 The first command checks local Docker. The second must pass from outside the deployment network before submission. It checks the homepage and readiness, streamed tool and cart events, explicit checkout, cross-account denial, order reconnection and cancellation over an open stream. A separate SDK client exercises all eight typed tools, including a rejected stale confirmation. Chat timings are measured at the client. Events arriving within one millisecond are inconclusive and trigger a buffering warning. A fast response can also cause this.
 
-The menu check is deterministic. It checks model configuration only. In a fresh browser session also send a natural-language Hinglish request, confirm live provider usage, inspect incremental tool activity, reload the cart, decline a preview and verify no purchase. Watch a different order through delivery. The final answer is one text event. Tool and cart progress stream during processing.
-
-Use one same-origin HTTPS reverse proxy, preserve the exact `/mcp` path and Authorization header, and disable caching for user-specific routes. [Caddy flushes SSE automatically](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming). Keep the database private and test an idle database wake-up, concurrent streams and memory use before choosing a server size. Check credit expiry and the cost of operating through 31 January. A local pass cannot establish public availability.
-
-The [Dockerfile](Dockerfile) builds Next.js and serves its static output from the Python image. A future hosted instance needs its own PostgreSQL URL, exact HTTPS `PUBLIC_ORIGIN`, an assigned `PORT`, and an imported catalogue. Set `SEED_FILE` and `DATASET` only when seeding deliberately. Preserve host and authorization headers and route `/mcp` without a redirect. Keep the local Compose stack private. Recheck auth, rate limits, token cleanup and public routing before release. The current per-process rate limiter assumes one worker.
+For model-parsed previews and suggestions, a second model request selects between two replies grounded in the tool results. This adds latency and token usage. Each accepted fragment appears immediately. If wording diverges or times out, the server completes a valid reply locally. Approvals, refusals, rule-based replies and tracking use server-generated text fragments. The final saved text replaces the draft once.

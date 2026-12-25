@@ -8,7 +8,8 @@ import httpx
 from pydantic import Field
 
 from app.config import settings
-from app.domain.commerce import Command, Limits
+from app.domain.commerce import Command, Limits, Refusal
+from app.genie.quota import available
 
 
 class Change(Command):
@@ -261,6 +262,11 @@ async def propose(text, context):
     if not settings.genie_model:
         change = local_change(t)
     else:
+        if not await available():
+            raise Refusal(
+                "MODEL_LIMIT",
+                "Model access is limited right now. Type “show menu” to browse and select a dish.",
+            )
         tool = {
             "name": "propose_change",
             "description": "Extract one food request or edit.",
@@ -275,6 +281,7 @@ async def propose(text, context):
                 headers=headers,
                 json={
                     "model": settings.genie_model,
+                    "max_completion_tokens": 512,
                     "messages": [
                         {"role": "system", "content": PROMPT},
                         {
