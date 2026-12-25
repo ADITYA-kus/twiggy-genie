@@ -134,4 +134,19 @@ For local backend edits, stop just the app with `docker compose stop app`, keep 
 
 ## Deployment boundary
 
+### Release checks for streaming and MCP
+
+Run the following from `backend/` against the official catalogue while Bengaluru restaurants are open. Use normal IST hours, a configured model and a disposable test identity. The script creates two test accounts, an evaluation identity and two simulated orders, then cancels both orders. It needs no database credentials on the checking machine. Replace the example hostname with the approved public origin.
+
+```powershell
+uv run python -m scripts.check_release
+uv run python -m scripts.check_release --origin https://your-app.example
+```
+
+The first command checks local Docker. The second must pass from outside the deployment network before submission. It checks the homepage and readiness, streamed tool and cart events, explicit checkout, cross-account denial, order reconnection and cancellation over an open stream. A separate SDK client exercises all eight typed tools, including a rejected stale confirmation. Chat timings are measured at the client. Events arriving within one millisecond are inconclusive and trigger a buffering warning. A fast response can also cause this.
+
+The menu check is deterministic. It checks model configuration only. In a fresh browser session also send a natural-language Hinglish request, confirm live provider usage, inspect incremental tool activity, reload the cart, decline a preview and verify no purchase. Watch a different order through delivery. The final answer is one text event. Tool and cart progress stream during processing.
+
+Use one same-origin HTTPS reverse proxy, preserve the exact `/mcp` path and Authorization header, and disable caching for user-specific routes. [Caddy flushes SSE automatically](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming). Keep the database private and test an idle database wake-up, concurrent streams and memory use before choosing a server size. Check credit expiry and the cost of operating through 31 January. A local pass cannot establish public availability.
+
 The [Dockerfile](Dockerfile) builds Next.js and serves its static output from the Python image. A future hosted instance needs its own PostgreSQL URL, exact HTTPS `PUBLIC_ORIGIN`, an assigned `PORT`, and an imported catalogue. Set `SEED_FILE` and `DATASET` only when seeding deliberately. Preserve host and authorization headers and route `/mcp` without a redirect. Keep the local Compose stack private. Recheck auth, rate limits, token cleanup and public routing before release. The current per-process rate limiter assumes one worker.

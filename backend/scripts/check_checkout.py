@@ -2,55 +2,18 @@
 
 import asyncio
 import json
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID
 
 import httpx
-from mcp import ClientSession
-from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import func, select, text
 
 from app.api.identity import digest
 from app.db.models import Order, Token
 from app.db.session import engine
+from scripts.mcp_checks import EXPECTED, call, connect
 
 ORIGIN = "http://127.0.0.1:8010"
-EXPECTED = {
-    "search_restaurants",
-    "get_menu",
-    "add_to_cart",
-    "view_cart",
-    "preview_order",
-    "place_order",
-    "track_order",
-    "cancel_order",
-}
-
-
-@asynccontextmanager
-async def connect(raw):
-    async with (
-        httpx.AsyncClient(
-            headers={"Authorization": "Bearer " + raw}, trust_env=False
-        ) as http,
-        streamable_http_client(ORIGIN + "/mcp", http_client=http) as (read, write, _),
-        ClientSession(read, write) as client,
-    ):
-        await client.initialize()
-        yield client
-
-
-async def call(client, tool, error=None, **data):
-    response = await client.call_tool(tool, data)
-    result = response.structuredContent
-    if response.isError != (error is not None) or (
-        error and result.get("code") != error
-    ):
-        raise RuntimeError(
-            f"{tool} failed the check, code {(result or {}).get('code')}"
-        )
-    return result
 
 
 async def check_database(tokens, confirmation, order_id):
