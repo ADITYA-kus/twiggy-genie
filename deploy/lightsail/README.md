@@ -13,6 +13,6 @@ The competition build uses an Ubuntu 24.04 Lightsail machine with 1 GB RAM and a
 
 ## Operations
 
-- The deployment IP is dynamic. Keep the instance running through judging. A stop/start can change the address and break the submitted link and certificate. A service restart uses `sudo systemctl restart twiggy`. Check `systemctl status twiggy nginx postgresql cron` and HTTPS readiness after changes.
+- Keep the Lightsail static IP `twiggy-genie-ip` attached to `twiggy-genie` in Mumbai. The public origin is `https://16.4.15.238`. A stop/start retains the attached address but interrupts service. [AWS billing](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-frequently-asked-questions-faq-billing-and-account-management.html) includes the attached static address. A detached address can incur fees. Release it when permanently retiring the host. Keep ports 80 and 443 available for certificate renewal and HTTPS. A service restart uses `sudo systemctl restart twiggy`. Check `systemctl status twiggy nginx postgresql cron` and HTTPS readiness after changes.
 - Model reservations are stored in `/var/lib/twiggy/usage.db`. The [unit](app.service) allows 300 requests per IST day across users. It counts each provider request before sending and fails closed on storage errors. Direct MCP checkout does not require the provider.
 - The public app uses simulated orders. Use fictional profiles. Before retiring the server, review retention needs and get approval for deletion. Stopping a Lightsail machine alone does not end charges.

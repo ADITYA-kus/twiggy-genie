@@ -2,7 +2,7 @@
 
 Twiggy finds dishes that fit a user's diet, allergens, budget and delivery time. External MCP clients and REST callers can assemble a cart, preview the total, place a simulated order and track or cancel it.
 
-The public Streamable HTTP endpoint is `https://13.127.146.176/mcp`. Use `https://13.127.146.176` as `$origin` in the signup and [token examples](#connect-an-mcp-client) to use the hosted catalogue.
+The public Streamable HTTP endpoint is `https://16.4.15.238/mcp`. Use `https://16.4.15.238` as `$origin` in the signup and [token examples](#connect-an-mcp-client) to use the hosted catalogue.
 
 ## Test logins and feature status
 

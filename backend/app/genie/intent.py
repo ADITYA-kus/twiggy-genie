@@ -259,6 +259,12 @@ async def propose(text, context):
     edit = hinglish_edit(normalized(text))
     if edit:
         return edit, usage
+    # Keep the requested count while the controller asks which cart line to edit.
+    if context.get("cart") and re.fullmatch(
+        r"make (?:it|that) (?:[1-9][0-9]{0,2}|one|two|three|four|five|six|seven|eight|nine|ten)",
+        t,
+    ):
+        return local_change(t), usage
     if not settings.genie_model:
         change = local_change(t)
     else:

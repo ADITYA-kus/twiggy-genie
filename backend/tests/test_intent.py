@@ -8,6 +8,27 @@ from app.genie.controller import approved, browse_rank
 from app.genie.intent import propose
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize("text,count", [("make it two", 2), ("Make that 3.", 3)])
+async def test_quantity_only_edit_retains_count_before_disambiguation(
+    monkeypatch, text, count
+):
+    monkeypatch.setattr(settings, "genie_model", "mock")
+
+    async def generic_clarification(self, url, **kwargs):
+        fn = {"name": "propose_change", "arguments": '{"action":"clarify"}'}
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"tool_calls": [{"function": fn}]}}]},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", generic_clarification)
+    change, usage = await propose(text, {"cart": [{"name": "Dosa"}, {"name": "Upma"}]})
+    assert (change.action, change.quantity) == ("set", count)
+    assert not change.target and not usage
+
+
 @pytest.mark.parametrize(
     "text",
     ["yes?", "haan?", "confirm?", "haan, lekin do kar do", "no", "yes, but change it"],
