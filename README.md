@@ -71,6 +71,7 @@ Set-Location ..
 docker compose -f compose.yaml -f compose.official.yaml -f compose.eval.yaml up -d --build --wait
 Set-Location backend
 uv run python -m evals.pilot --live --all --output ../.cache/evaluation.json
+uv run python -m evals.feasibility --input ../.cache/evaluation.json --output ../.cache/handling.json
 Set-Location ..
 docker compose -f compose.yaml -f compose.official.yaml up -d --wait
 ```
@@ -179,4 +180,4 @@ uv run python -m scripts.check_release --origin https://your-app.example
 
 The first command checks local Docker. The second must pass from outside the deployment network before submission. It checks the homepage and readiness, streamed tool and cart events, explicit checkout, cross-account denial, order reconnection and cancellation over an open stream. A separate SDK client exercises all eight typed tools, including a rejected stale confirmation. Chat timings are measured at the client. Events arriving within one millisecond are inconclusive and trigger a buffering warning. A fast response can also cause this.
 
-For model-parsed previews and suggestions, a second model request selects between two replies grounded in the tool results. This adds latency and token usage. Each accepted fragment appears immediately. If wording diverges or times out, the server completes a valid reply locally. Approvals, refusals, rule-based replies and tracking use server-generated text fragments. The final saved text replaces the draft once.
+For model-parsed previews and suggestions, a second model request uses a strict JSON schema to select between two replies grounded in the tool results. This adds latency and token usage. Each accepted fragment appears immediately. If wording diverges or times out, the server completes a valid reply locally. Approvals, refusals, rule-based replies and tracking use server-generated text fragments. The final saved text replaces the draft once.
