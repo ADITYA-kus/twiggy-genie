@@ -9,6 +9,7 @@ from pydantic import Field
 
 from app.config import settings
 from app.domain.commerce import Command, Limits, Refusal
+from app.domain.food import canonical
 from app.genie.quota import available
 
 
@@ -70,40 +71,27 @@ def hinglish_edit(text):
     return None
 
 
+ALLERGEN = (
+    r"\b(?:peanuts?|groundnuts?|dairy|milk|eggs?|soy|gluten|shellfish|"
+    r"tree nuts?|nuts|cashews?|almonds?|sesame)\b"
+)
+
+
 def restrictions(t):
     def amount(pattern):
-        match = re.search(
+        matches = re.finditer(
             pattern + r"\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\b(?!\s*(?:min|minute))", t
         )
-        return float(match[1]) if match else None
+        return min((float(m[1]) for m in matches), default=None)
 
-    eta = re.search(r"(\d+)\s*(?:mins?|minutes?)\b", t)
-    allergies = []
-    for name in (
-        "peanuts?",
-        "groundnuts?",
-        "dairy",
-        "milk",
-        "eggs?",
-        "soy",
-        "gluten",
-        "shellfish",
-        "tree nuts?",
-        "nuts",
-        "cashews?",
-        "almonds?",
-        "sesame",
+    eta = re.findall(r"(\d+)\s*(?:mins?|minutes?)\b", t)
+    allergies = re.findall(rf"({ALLERGEN})[- ]free\b", t)
+    for group in re.finditer(
+        rf"\b(?:no|without|avoid|allergic to|excluding|free of)\s+"
+        rf"({ALLERGEN}(?:\s*(?:,\s*(?:and |or )?|and |or |&|/)\s*{ALLERGEN})*)",
+        t,
     ):
-        match = re.search(
-            r"\b(?:no|without|avoid|allergic to|excluding|free of)\s+("
-            + name
-            + r")\b|\b("
-            + name
-            + r")[- ]free\b",
-            t,
-        )
-        if match:
-            allergies.append(match[1] or match[2])
+        allergies.extend(re.findall(ALLERGEN, group[1]))
     return Limits(
         diet="jain"
         if "jain" in t
@@ -112,8 +100,8 @@ def restrictions(t):
         else None,
         under_inr=amount(r"\b(?:under|below|less than)"),
         budget=amount(r"\b(?:up to|within|budget(?: of)?|at most|max)"),
-        max_eta_min=int(eta[1]) if eta else None,
-        allergens=allergies,
+        max_eta_min=min(map(int, eta), default=None),
+        allergens=canonical(allergies),
     )
 
 

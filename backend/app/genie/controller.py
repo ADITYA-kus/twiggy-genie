@@ -5,9 +5,19 @@ from difflib import get_close_matches
 from types import SimpleNamespace
 from uuid import uuid4
 
-from app.domain.commerce import Limits, Refusal, now
-from app.domain.food import eligible, menu_time
-from app.genie.intent import Change, normalized, propose
+from pydantic import ValidationError
+
+from app.domain.commerce import (
+    HIGH_VALUE_PAISE,
+    Basket,
+    Checkout,
+    Limits,
+    Quote,
+    Refusal,
+    now,
+)
+from app.domain.food import eligible, menu_time, paise
+from app.genie.intent import Change, meal_language, normalized, propose, restrictions
 from app.services.commerce import delivered_meals
 
 YES = {
@@ -58,7 +68,52 @@ TOOLS = {
 
 
 def approved(text):
-    return "?" not in text and normalized(text) in YES
+    plain = " ".join(text.casefold().split())
+    return plain in YES or (plain.endswith((".", "!")) and plain[:-1] in YES)
+
+
+def verified_quote(data, cart):
+    try:
+        quote = Quote.model_validate(data)
+        total = paise(quote.total_inr)
+        if (
+            Basket.model_validate(data) != Basket.model_validate(cart)
+            or not quote.items
+            or quote.blocking_issues
+            or quote.requires_reconfirmation != (total > HIGH_VALUE_PAISE)
+            or any(
+                i.quantity <= 0
+                or paise(i.unit_price_inr) * i.quantity != paise(i.subtotal_inr)
+                for i in quote.items
+            )
+            or sum(paise(i.subtotal_inr) for i in quote.items) != total
+        ):
+            raise ValueError
+        return quote.model_dump(mode="json")
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise Refusal(
+            "INVALID_QUOTE",
+            "I couldn't verify the total. Review the cart and request a fresh preview.",
+        ) from exc
+
+
+def verified_receipt(data, quote):
+    try:
+        receipt = Checkout.model_validate(data)
+        challenge = quote["requires_reconfirmation"] and quote["stage"] == 1
+        if (
+            receipt.total_inr != quote["total_inr"]
+            or (receipt.status == "RECONFIRMATION_REQUIRED") != challenge
+            or bool(receipt.reconfirmation_id) != challenge
+            or bool(receipt.order_id) == challenge
+        ):
+            raise ValueError
+        return receipt.model_dump(mode="json")
+    except (ValidationError, ValueError) as exc:
+        raise Refusal(
+            "INVALID_RECEIPT",
+            "I couldn't verify checkout. Track your order before trying again.",
+        ) from exc
 
 
 def browse_rank(dish, hour):
@@ -268,6 +323,7 @@ class Controller:
                 confirmation_id=quote["confirmation_id"],
                 reconfirmation_id=quote.get("reconfirmation_id"),
             )
+            result = verified_receipt(result, quote)
             if result["status"] == "RECONFIRMATION_REQUIRED":
                 state["quote"] = dict(
                     quote,
@@ -374,15 +430,16 @@ class Controller:
         elif asks_availability(text):
             change = Change(action="find")
         else:
+            # Persist explicit restrictions even if the provider fails or quota runs out.
+            limits = limits.tighten(restrictions(meal_language(text)))
+            state["limits"] = limits.model_dump()
             change, self.usage = await propose(
                 message.text,
                 {
                     "profile": self.profile,
                     "constraints": limits.model_dump(),
-                    "cart": [
-                        {"name": i["name"], "quantity": i["quantity"]} for i in lines
-                    ],
-                    "options": [i["name"] for i in state.get("options", [])],
+                    "cart": [{"quantity": i["quantity"]} for i in lines],
+                    "option_count": len(state.get("options", [])),
                 },
             )
         limits = limits.tighten(change.limits)
@@ -463,7 +520,9 @@ class Controller:
                             f" up to ₹{cap // quantity / 100:g} each."
                         )
                     if not alternatives:
-                        reason += " No other dishes fit these limits. Nothing was added."
+                        reason += (
+                            " No other dishes fit these limits. Nothing was added."
+                        )
                     elif specific_request:
                         state["alternative_request"] = {
                             "quantity": quantity,
@@ -567,7 +626,9 @@ class Controller:
         quote = await self.call(
             "preview_order", expected_cart_version=self.cart["cart_version"]
         )
-        self.state["quote"] = dict(quote, approval=str(uuid4()), stage=1)
+        self.state["quote"] = dict(
+            verified_quote(quote, self.cart), approval=str(uuid4()), stage=1
+        )
         return self.reply(
             "preview",
             "Review the items, delivery address and total. Should I place this simulated order?",
