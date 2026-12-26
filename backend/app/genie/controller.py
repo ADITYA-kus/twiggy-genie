@@ -449,27 +449,28 @@ class Controller:
                         "seafood",
                     }
                 )
-                if self.can_browse and change.query and not target and specific_request:
-                    # A substitute must be selected explicitly, even after a direct order request.
-                    state["alternative_request"] = {
-                        "quantity": quantity,
-                        "min_spice": change.min_spice,
-                    }
-                    cap = limits.ceiling(round(self.profile["budget"] * 100))
-                    if quantity > 1:
-                        reason += (
-                            f" For {quantity} portions, your ₹{cap / 100:g} limit allows"
-                            f" up to ₹{cap // quantity / 100:g} each."
-                        )
-                    reason += " Nothing was added. Type “show alternatives” to see other dishes within your limits."
-                elif self.can_browse and change.query and not target:
+                if self.can_browse and change.query and not target:
                     alternatives = await self.matches(
                         change.model_copy(update={"query": "", "action": "find"}),
                         limits,
                         None,
                         quantity,
                     )
-                    if alternatives:
+                    if quantity > 1:
+                        cap = limits.ceiling(round(self.profile["budget"] * 100))
+                        reason += (
+                            f" For {quantity} portions, your ₹{cap / 100:g} limit allows"
+                            f" up to ₹{cap // quantity / 100:g} each."
+                        )
+                    if not alternatives:
+                        reason += " No other dishes fit these limits. Nothing was added."
+                    elif specific_request:
+                        state["alternative_request"] = {
+                            "quantity": quantity,
+                            "min_spice": change.min_spice,
+                        }
+                        reason += " Nothing was added. Type “show alternatives” to see other dishes within your limits."
+                    else:
                         unique = {}
                         for dish in alternatives:
                             unique.setdefault(dish["name"], dish)

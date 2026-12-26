@@ -87,6 +87,14 @@ async def test_missing_group_order_requires_opt_in_and_preserves_quantity(api):
     assert selected["preview"]["total_inr"] <= 400
 
 
+async def test_unsatisfiable_group_budget_does_not_offer_empty_choices(api):
+    await signup(api, 400)
+    result = await send(api, "order 10 paneer biryanis")
+    assert "40 each" in result["answer"]
+    assert "show alternatives" not in result["answer"]
+    assert not result["preview"] and not result["cart"]["items"]
+
+
 async def test_missing_dish_and_availability_followup(api):
     await signup(api)
     missing = await send(api, "order one pizza")

@@ -187,8 +187,19 @@ def local_change(t):
     )
 
 
+QUANTITY_EDIT = re.compile(
+    r"make (?:it|that) (?:[1-9][0-9]{0,2}|one|two|three|four|five|six|seven|eight|nine|ten)"
+)
+
+
 def meal_request(t, change):
     """Keep dietary filters out of literal catalogue queries. Never infer consent."""
+    if QUANTITY_EDIT.fullmatch(t) or re.fullmatch(
+        r"(?:(?:please |i want |get me |order )*)(?:something|anything)"
+        r"(?: (?:nice|good|tasty|yummy|delicious))?(?: please)?",
+        t,
+    ):
+        return Change(action="clarify")
     if re.search(
         r"\b(?:do not|don't|don’t|never|stop|cancel|avoid)\s+(?:order|add|buy|place)\b",
         t,
@@ -260,10 +271,7 @@ async def propose(text, context):
     if edit:
         return edit, usage
     # Keep the requested count while the controller asks which cart line to edit.
-    if context.get("cart") and re.fullmatch(
-        r"make (?:it|that) (?:[1-9][0-9]{0,2}|one|two|three|four|five|six|seven|eight|nine|ten)",
-        t,
-    ):
+    if context.get("cart") and QUANTITY_EDIT.fullmatch(t):
         return local_change(t), usage
     if not settings.genie_model:
         change = local_change(t)

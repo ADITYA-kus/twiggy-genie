@@ -73,6 +73,9 @@ def test_meal_time_breaks_eta_ties_only():
         ("A dessert under 150", "find", "dessert", "add", "dessert"),
         ("Show vegetarian dinner options", "find", "vegetarian dinner", "find", ""),
         ("Something nice", "clarify", "", "clarify", ""),
+        ("Something nice", "add", "", "clarify", ""),
+        ("I want something tasty", "add", "pizza", "clarify", ""),
+        ("Make it two", "add", "", "clarify", ""),
         ("Please don't order paneer", "clarify", "", "clarify", ""),
         (
             "Get me two chicken biryanis",
