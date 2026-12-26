@@ -73,6 +73,20 @@ async def send(api, text, approval=None, mid=None, status=200):
     }
 
 
+async def test_missing_group_order_requires_opt_in_and_preserves_quantity(api):
+    await signup(api, 400)
+    missing = await send(api, "order two pizza")
+    assert "show alternatives" in missing["answer"].lower()
+    assert "200" in missing["answer"]
+    assert not missing["cart"]["items"] and not missing["preview"]
+    options = await send(api, "show alternatives")
+    assert options["options"] and not options["cart"]["items"]
+    assert all(d["quantity"] == 2 and d["price_inr"] <= 200 for d in options["options"])
+    selected = await send(api, "add " + options["options"][0]["dish_id"])
+    assert selected["preview"]["items"][0]["quantity"] == 2
+    assert selected["preview"]["total_inr"] <= 400
+
+
 async def test_missing_dish_and_availability_followup(api):
     await signup(api)
     missing = await send(api, "order one pizza")

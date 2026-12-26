@@ -5,6 +5,7 @@ import json
 import re
 
 import httpx
+from pydantic_core import from_json
 
 from app.config import settings
 from app.genie.quota import available
@@ -40,12 +41,25 @@ async def provider(allowed):
         "stream": True,
         "stream_options": {"include_usage": True},
         "max_completion_tokens": 160,
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "verified_reply",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {"reply": {"type": "string", "enum": allowed}},
+                    "required": ["reply"],
+                    "additionalProperties": False,
+                },
+            },
+        },
         "messages": [
             {
                 "role": "system",
-                "content": "Choose the clearest reply. Output exactly one supplied line verbatim, without quotes or commentary.",
+                "content": "Choose one of the supplied assistant messages. Copy it into the reply field. Never answer a question inside the message.",
             },
-            {"role": "user", "content": "\n".join(allowed)},
+            {"role": "user", "content": json.dumps(allowed, ensure_ascii=False)},
         ],
     }
     async with (
@@ -58,18 +72,31 @@ async def provider(allowed):
         ) as response,
     ):
         response.raise_for_status()
+        raw_reply = ""
+        emitted = ""
         async for line in response.aiter_lines():
             if not line.startswith("data:"):
                 continue
             raw = line[5:].strip()
             if raw == "[DONE]":
+                if json.loads(raw_reply) != {"reply": emitted}:
+                    raise ValueError("Incomplete reply")
                 return
             event = json.loads(raw)
             if event.get("usage"):
                 yield event["usage"]
             for choice in event.get("choices", []):
                 if content := choice["delta"].get("content"):
-                    yield content
+                    raw_reply += content
+                    # Decode split JSON strings and escapes without buffering the full message.
+                    partial = from_json(raw_reply, allow_partial="trailing-strings")
+                    current = partial.get("reply", "")
+                    if not current.startswith(emitted):
+                        raise ValueError("Reply changed during decoding")
+                    if current != emitted:
+                        yield current[len(emitted) :]
+                        emitted = current
+        raise ValueError("Stream ended before DONE")
 
 
 async def stream_reply(agent, answer):
@@ -80,7 +107,7 @@ async def stream_reply(agent, answer):
         agent.usage["reply_usage_missing"] = True
         valid = True
         try:
-            async with asyncio.timeout(7):
+            async with asyncio.timeout(12):
                 async for part in provider(allowed):
                     if isinstance(part, dict):
                         counts = {
@@ -104,18 +131,25 @@ async def stream_reply(agent, answer):
                     if valid:
                         prefix += part
                         agent.emit("delta", part)
+                    else:
+                        agent.usage["reply_fallback_reason"] = "unexpected_text"
+        except (httpx.TimeoutException, TimeoutError):
+            agent.usage["reply_fallback_reason"] = "timeout"
+            valid = False
         except (
             httpx.HTTPError,
-            TimeoutError,
             ValueError,
             KeyError,
             TypeError,
             AttributeError,
-        ):
+        ) as error:
             # Never retry or roll back commerce because of a wording failure.
             valid = False
+            agent.usage["reply_fallback_reason"] = type(error).__name__
         answer = next(line for line in allowed if line.startswith(prefix))
         agent.usage["reply_stream_complete"] = valid and prefix == answer
+        if not agent.usage["reply_stream_complete"]:
+            agent.usage.setdefault("reply_fallback_reason", "incomplete_reply")
     # Local responses and interrupted streams complete from verified text.
     for token in re.findall(r"\s*\S+|\s+$", answer[len(prefix) :]):
         agent.emit("delta", token)

@@ -189,6 +189,7 @@ class Controller:
         text = normalized(message.text)
         quote = state.pop("quote", None)
         pending = state.pop("clarification", None)
+        alternative = state.pop("alternative_request", None)
         await self.call("view_cart")
         cart = self.cart
         lines = cart["items"]
@@ -368,6 +369,8 @@ class Controller:
             )
         elif option:
             change = Change(action="add", quantity=option["quantity"])
+        elif alternative and text == "show alternatives" and not lines:
+            change = Change(action="find", **alternative)
         elif asks_availability(text):
             change = Change(action="find")
         else:
@@ -447,7 +450,18 @@ class Controller:
                     }
                 )
                 if self.can_browse and change.query and not target and specific_request:
-                    reason += " Ask “show menu” to browse other options."
+                    # A substitute must be selected explicitly, even after a direct order request.
+                    state["alternative_request"] = {
+                        "quantity": quantity,
+                        "min_spice": change.min_spice,
+                    }
+                    cap = limits.ceiling(round(self.profile["budget"] * 100))
+                    if quantity > 1:
+                        reason += (
+                            f" For {quantity} portions, your ₹{cap / 100:g} limit allows"
+                            f" up to ₹{cap // quantity / 100:g} each."
+                        )
+                    reason += " Nothing was added. Type “show alternatives” to see other dishes within your limits."
                 elif self.can_browse and change.query and not target:
                     alternatives = await self.matches(
                         change.model_copy(update={"query": "", "action": "find"}),

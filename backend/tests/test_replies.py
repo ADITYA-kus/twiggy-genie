@@ -33,9 +33,12 @@ async def test_provider_is_incremental_and_scoped(monkeypatch):
 
     class Stream(httpx.AsyncByteStream):
         async def __aiter__(self):
-            for token in ["Your", line[4:]]:
+            for chunk, token in [
+                ('{"reply":"Your', "Your"),
+                (json.dumps(line[4:])[1:] + "}", line[4:]),
+            ]:
                 frame = json.dumps(
-                    {"choices": [{"delta": {"content": token}}]}, ensure_ascii=False
+                    {"choices": [{"delta": {"content": chunk}}]}, ensure_ascii=False
                 )
                 raw = f"data: {frame}\n\n".encode()
                 for byte in raw:
@@ -46,6 +49,11 @@ async def test_provider_is_incremental_and_scoped(monkeypatch):
     def handle(request):
         body = json.loads(request.content)
         assert body["stream"] and "tools" not in body
+        schema = body["response_format"]["json_schema"]
+        assert schema["strict"]
+        assert schema["schema"]["properties"]["reply"]["enum"] == replies.choices(
+            agent, answer
+        )
         assert "Private" not in str(body) and "secret" not in str(body)
         return httpx.Response(200, stream=Stream())
 
@@ -78,5 +86,8 @@ async def test_interrupted_or_invalid_reply_completes_only_verified_text(
     assert await replies.stream_reply(agent, answer) == expected
     assert "".join(part for _, part in events) == expected
     assert not agent.usage["reply_stream_complete"]
+    assert agent.usage["reply_fallback_reason"] == (
+        "timeout" if failure == "timeout" else "unexpected_text"
+    )
     row = {"model": "gpt-5.4-mini", "turns": [{"usage": agent.usage}]}
     assert metrics([row])["model_cost_usd"] is None
