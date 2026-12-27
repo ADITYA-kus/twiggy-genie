@@ -4,6 +4,8 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import func, select
 
 from app.api.identity import COOKIE, digest
@@ -49,6 +51,78 @@ async def signup(api, budget=300):
     response.raise_for_status()
 
 
+async def test_assistant_token(api):
+    path = "/api/mcp/token"
+    assert (await api.post(path, headers=HEADERS)).status_code == 401
+    await signup(api)
+    assert (await api.post(path)).status_code == 403
+    result = await api.post(path, headers=HEADERS)
+    assert result.status_code == 200
+    assert result.headers["cache-control"] == "no-store"
+    raw = result.json()["token"]
+    assert result.json()["expires_in"] == 3600
+    bearer = {"Authorization": "Bearer " + raw}
+    assert (await api.post("/mcp", headers=bearer)).status_code != 401
+    saved = api.cookies
+    api.cookies = httpx.Cookies()
+    assert (await api.get("/api/orders", headers=bearer)).status_code == 401
+    await signup(api)
+    assert (await api.delete(path, headers=HEADERS)).status_code == 200
+    assert (await api.post("/mcp", headers=bearer)).status_code != 401
+    api.cookies = saved
+    assert (await api.delete(path)).status_code == 403
+    assert (await api.delete(path, headers=HEADERS)).status_code == 200
+    assert (await api.post("/mcp", headers=bearer)).status_code == 401
+    token = (await api.post(path, headers=HEADERS)).json()["token"]
+    await api.post("/api/auth/logout", headers=HEADERS)
+    assert (
+        await api.post("/mcp", headers={"Authorization": "Bearer " + token})
+    ).status_code == 401
+
+
+async def test_assistant_obeys_active_meal_and_updates_history(api):
+    await signup(api, 500)
+    await send(api, "show vegetarian meals without dairy under 200")
+    token = (await api.post("/api/mcp/token", headers=HEADERS)).json()["token"]
+    async with (
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            headers={"Authorization": "Bearer " + token},
+        ) as http,
+        streamable_http_client(settings.public_origin + "/mcp", http_client=http) as (
+            read,
+            write,
+            _,
+        ),
+        ClientSession(read, write) as sdk,
+    ):
+        await sdk.initialize()
+
+        async def call(name, **args):
+            return (await sdk.call_tool(name, args)).structuredContent
+
+        results = await call("search_restaurants")
+        for r in results["restaurants"]:
+            assert "d1" not in {d["dish_id"] for d in r["dishes"]}
+            listed = await call("get_menu", restaurant_id=r["restaurant_id"])
+            assert "d1" not in {d["dish_id"] for d in listed["dishes"]}
+        assert (await call("add_to_cart", dish_id="d1"))["code"] == "ALLERGEN_CONFLICT"
+        assert (await call("add_to_cart", dish_id="d3", quantity=2))[
+            "code"
+        ] == "BUDGET_EXCEEDED"
+        assert (await call("add_to_cart", dish_id="d3"))["total_inr"] == 120
+        assert (await api.get("/api/cart")).json()["total_inr"] == 120
+        quote = await call("preview_order")
+        placed = await call("place_order", confirmation_id=quote["confirmation_id"])
+        assert (
+            placed["order_id"]
+            == (await api.get("/api/orders")).json()["orders"][0]["order_id"]
+        )
+        state = (await api.get("/api/chat")).json()
+        assert state["order"]["order_id"] == placed["order_id"]
+        assert not state["cart"]["items"] and not state["limits"]
+
+
 async def send(api, text, approval=None, mid=None, status=200):
     response = await api.post(
         "/api/chat",
@@ -71,6 +145,72 @@ async def send(api, text, approval=None, mid=None, status=200):
         "cart": dict(events).get("cart"),
         "tools": [d["name"] for k, d in events if k == "tool"],
     }
+
+
+async def test_cuisines_and_recommendation_controls(api):
+    await signup(api, 500)
+    menu = (await api.get("/api/menu", params={"cuisine": "South Indian"})).json()
+    assert menu["cuisines"] == ["North Indian", "South Indian"]
+    assert {r["cuisine"] for r in menu["restaurants"]} == {"South Indian"}
+    empty = (
+        await api.get("/api/menu", params={"cuisine": "South Indian", "max_eta_min": 1})
+    ).json()
+    assert not empty["restaurants"] and empty["cuisines"] == menu["cuisines"]
+    options = (await send(api, "show menu"))["options"]
+    item = next(d for d in options if d["price_inr"] <= 250)
+    assert item["cuisine"] in menu["cuisines"] and item["rating"] > 0
+    assert "allergens" in item
+
+    async def select_card(dish, quantity):
+        return await api.post(
+            "/api/chat",
+            headers=HEADERS,
+            json={
+                "message_id": str(uuid4()),
+                "text": "Add " + dish,
+                "option_quantity": quantity,
+                "expected_cart_version": 0,
+            },
+        )
+
+    assert (await select_card("missing", 1)).status_code == 409
+    assert (await select_card(item["dish_id"], 0)).status_code == 422
+    assert (await select_card(item["dish_id"], 2)).status_code == 200
+    saved = (await api.get("/api/chat")).json()
+    assert saved["cart"]["items"][0]["quantity"] == 2
+    assert saved["preview"]["total_inr"] == 2 * item["price_inr"]
+    assert not saved["order"]
+    assert (await select_card(item["dish_id"], 2)).status_code == 409
+
+
+async def test_menu_respects_chat_limits_and_cart_version(api):
+    await signup(api, 500)
+    await send(api, "show vegetarian meals without dairy under 200")
+    menu = (await api.get("/api/menu")).raise_for_status().json()
+    assert menu["limits"]["under_inr"] == 200
+    assert "dairy" in menu["limits"]["allergens"]
+    ids = {d["dish_id"] for r in menu["restaurants"] for d in r["dishes"]}
+    assert "d1" not in ids and "d3" in ids
+
+    async def add(dish, version, quantity=1):
+        return await api.post(
+            "/api/cart",
+            headers=HEADERS,
+            json={
+                "dish_id": dish,
+                "expected_cart_version": version,
+                "quantity": quantity,
+            },
+        )
+
+    assert (await add("d1", 0)).json()["code"] == "ALLERGEN_CONFLICT"
+    assert (await add("d3", 0, 2)).json()["code"] == "BUDGET_EXCEEDED"
+    assert (await add("d3", 0)).json()["total_inr"] == 120
+    assert (await add("d3", 0)).json()["code"] == "CART_VERSION_MISMATCH"
+    assert (await add("d6", 1)).json()["code"] == "DIFFERENT_RESTAURANT"
+    saved = (await api.get("/api/chat")).json()
+    assert saved["cart"]["total_inr"] == 120 and not saved["options"]
+    assert saved["cart_allergens"]["d3"] == []
 
 
 async def test_missing_group_order_requires_opt_in_and_preserves_quantity(api):
@@ -224,6 +364,44 @@ async def test_model_is_scoped_and_cannot_place(api, monkeypatch):
     assert called == ["propose_change", "place_order"]
 
 
+async def test_my_orders_history(api, monkeypatch):
+    assert (await api.get("/api/orders")).status_code == 401
+    await signup(api, 500)
+    assert (await api.get("/api/orders")).json()["orders"] == []
+    ids = []
+    for _ in range(2):
+        quote = (await send(api, "order kadai paneer"))["preview"]
+        result = await send(api, "yes", quote["approval"])
+        ids.append(result["order"]["order_id"])
+    response = await api.get("/api/orders?status=active&limit=1")
+    assert response.headers["cache-control"] == "no-store"
+    page = response.json()
+    assert page["has_more"] and page["orders"][0]["order_id"] == ids[1]
+    assert "address" not in response.text
+    assert page["orders"][0]["restaurant"] == "Tadka House"
+    assert page["orders"][0]["items"][0]["name"] == "Kadai Paneer"
+    older = (await api.get("/api/orders?limit=1&offset=1")).json()
+    assert not older["has_more"] and older["orders"][0]["order_id"] == ids[0]
+    path = f"/api/orders/{ids[1]}/cancel"
+    assert (await api.post(path, headers=HEADERS)).json()["status"] == "CANCELLED"
+    assert (await api.get("/api/orders?status=cancelled")).json()["orders"][0][
+        "order_id"
+    ] == ids[1]
+    later = commerce.now() + timedelta(hours=1)
+    monkeypatch.setattr(commerce, "now", lambda: later)
+    assert not (await api.get("/api/orders?status=active")).json()["orders"]
+    delivered = (await api.get("/api/orders?status=delivered")).json()["orders"]
+    assert len(delivered) == 1 and delivered[0]["order_id"] == ids[0]
+    assert len(delivered[0]["timeline"]) == 5
+    assert (
+        await api.post(f"/api/orders/{ids[0]}/cancel", headers=HEADERS)
+    ).status_code == 409
+    await api.post("/api/auth/logout", headers=HEADERS)
+    await signup(api)
+    assert not (await api.get("/api/orders")).json()["orders"]
+    assert (await api.post(path, headers=HEADERS)).status_code == 404
+
+
 async def test_delivered_meal_rechecks_every_line_and_owned_events(api, monkeypatch):
     await signup(api, 500)
     await send(api, "order kadai paneer")
@@ -316,3 +494,60 @@ async def test_hinglish_sequence(api):
     ] == "placed"
     assert (await send(api, "mera order kahan hai"))["outcome"] == "status"
     assert (await send(api, "order cancel kar do"))["order"]["status"] == "CANCELLED"
+
+
+async def test_readable_cart_history(api):
+    await signup(api, 300)
+    await api.post("/api/cart", headers=HEADERS, json={"dish_id": "d3"})
+    await send(api, "Set d3 to 2")
+    blocked = await send(api, "Set d3 to 3")
+    assert blocked["outcome"] == "blocked"
+    removed = await send(api, "Set d3 to 0")
+    history = (await api.get("/api/chat")).json()
+    assert [t["text"] for t in history["turns"]] == [
+        "Change Jeera Rice quantity to 2",
+        "Change Jeera Rice quantity to 3",
+        "Remove Jeera Rice",
+    ]
+    assert removed["answer"] == "Jeera Rice removed. Your cart is empty."
+    assert not history["cart"]["items"]
+
+
+async def test_stale_genie_control_preserves_new_cart(api):
+    await signup(api, 500)
+    cart = await api.post(
+        "/api/cart", headers=HEADERS, json={"dish_id": "d3", "quantity": 2}
+    )
+    assert cart.json()["cart_version"] == 1
+    rejected = await api.post(
+        "/api/chat",
+        headers=HEADERS,
+        json={
+            "message_id": str(uuid4()),
+            "text": "Set d3 to 0",
+            "expected_cart_version": 0,
+        },
+    )
+    assert rejected.status_code == 409
+    history = (await api.get("/api/chat")).json()
+    assert history["cart"]["items"][0]["quantity"] == 2
+    assert not history["turns"] and not history["busy"]
+
+
+async def test_stale_cancel_does_not_cancel_a_newer_order(api):
+    await signup(api, 500)
+    await api.post("/api/cart", headers=HEADERS, json={"dish_id": "d3"})
+    quote = (await send(api, "Preview order"))["preview"]
+    placed = await send(api, "Yes", quote["approval"])
+    assert placed["order"]["status"] == "PLACED"
+    stale = await api.post(
+        "/api/chat",
+        headers=HEADERS,
+        json={
+            "message_id": str(uuid4()),
+            "text": "Cancel order",
+            "expected_order_id": str(uuid4()),
+        },
+    )
+    assert stale.status_code == 409
+    assert (await send(api, "Track order"))["order"]["status"] == "PLACED"

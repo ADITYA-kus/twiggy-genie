@@ -1,0 +1,3137 @@
+{
+  "dataset": "twiggy_genie_v1",
+  "scope": "Local Docker HTTP MCP with live provider",
+  "utc": "2026-12-27T03:37:42.956524+00:00",
+  "base_commit": "3cbfa9d6c76c15e6ccc86c89d60178ef0537560d",
+  "working_tree_changes": true,
+  "settings": {
+    "missing_budget_inr": 1000,
+    "approval": "yes only after a displayed quote for an order case",
+    "max_turns": 3
+  },
+  "attempted": 40,
+  "passed": 34,
+  "violations": {
+    "high_value_unexercised": 1,
+    "incomplete_checkout": 5
+  },
+  "mean_tool_calls_per_case": 4.4,
+  "mean_chat_latency_ms_per_case": 2797.25,
+  "provider_responses_with_usage": 57,
+  "streamed_replies": 17,
+  "reply_fallbacks": 0,
+  "input_tokens": 34425,
+  "cached_input_tokens": 0,
+  "output_tokens": 2184,
+  "model_cost_usd": 0.03564675,
+  "known_usage_cost_usd": 0.03564675,
+  "price_assumption": "Standard USD per million tokens, input 0.75, cached 0.075, output 4.50",
+  "cases": [
+    {
+      "id": 1,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 4567,
+          "usage": {
+            "prompt_tokens": 992,
+            "completion_tokens": 96,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2114",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2114",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2114",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "cart": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2114",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 270,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 272.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2114",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 272.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 4837,
+      "failures": []
+    },
+    {
+      "id": 2,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3097,
+          "usage": {
+            "prompt_tokens": 969,
+            "completion_tokens": 72,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 338.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2729",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 338.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2729",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 338.0,
+            "items": [
+              {
+                "dish_id": "D2729",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "cart": {
+            "total_inr": 338.0,
+            "items": [
+              {
+                "dish_id": "D2729",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 261,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 338.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2729",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 338.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3358,
+      "failures": []
+    },
+    {
+      "id": 3,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1948,
+          "usage": {
+            "prompt_tokens": 777,
+            "completion_tokens": 28,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [
+            {
+              "dish_id": "D2227",
+              "quantity": 1,
+              "total_inr": 272.0
+            },
+            {
+              "dish_id": "D2240",
+              "quantity": 1,
+              "total_inr": 341.0
+            },
+            {
+              "dish_id": "D2242",
+              "quantity": 1,
+              "total_inr": 409.0
+            }
+          ],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1948,
+      "failures": []
+    },
+    {
+      "id": 4,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "clarify",
+          "latency_ms": 2274,
+          "usage": {
+            "prompt_tokens": 769,
+            "completion_tokens": 64,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 2274,
+      "failures": []
+    },
+    {
+      "id": 5,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1771,
+          "usage": {
+            "prompt_tokens": 778,
+            "completion_tokens": 36,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1771,
+      "failures": [
+        "high_value_unexercised"
+      ]
+    },
+    {
+      "id": 6,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1725,
+          "usage": {
+            "prompt_tokens": 784,
+            "completion_tokens": 27,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1725,
+      "failures": [
+        "incomplete_checkout"
+      ]
+    },
+    {
+      "id": 7,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3578,
+          "usage": {
+            "prompt_tokens": 980,
+            "completion_tokens": 84,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 341.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2110",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 341.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2110",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 341.0,
+            "items": [
+              {
+                "dish_id": "D2110",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 17
+          },
+          "cart": {
+            "total_inr": 341.0,
+            "items": [
+              {
+                "dish_id": "D2110",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 17
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 560,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 341.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2110",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 341.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 4138,
+      "failures": []
+    },
+    {
+      "id": 8,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3858,
+          "usage": {
+            "prompt_tokens": 967,
+            "completion_tokens": 71,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 572.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1079",
+                  "quantity": 2
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 572.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1079",
+                  "quantity": 2
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 572.0,
+            "items": [
+              {
+                "dish_id": "D1079",
+                "quantity": 2
+              }
+            ],
+            "eta_min": 26
+          },
+          "cart": {
+            "total_inr": 572.0,
+            "items": [
+              {
+                "dish_id": "D1079",
+                "quantity": 2
+              }
+            ],
+            "eta_min": 26
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 445,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 572.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D1079",
+                  "quantity": 2
+                }
+              ],
+              "total_inr": 572.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 4303,
+      "failures": []
+    },
+    {
+      "id": 9,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 6132,
+          "usage": {
+            "prompt_tokens": 974,
+            "completion_tokens": 79,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 184.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D0806",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 184.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D0806",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 184.0,
+            "items": [
+              {
+                "dish_id": "D0806",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 21
+          },
+          "cart": {
+            "total_inr": 184.0,
+            "items": [
+              {
+                "dish_id": "D0806",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 21
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 499,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 184.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D0806",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 184.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 6631,
+      "failures": []
+    },
+    {
+      "id": 10,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 2002,
+          "usage": {
+            "prompt_tokens": 781,
+            "completion_tokens": 32,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 2002,
+      "failures": []
+    },
+    {
+      "id": 11,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "clarify",
+          "latency_ms": 2120,
+          "usage": {
+            "prompt_tokens": 771,
+            "completion_tokens": 27,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 2120,
+      "failures": []
+    },
+    {
+      "id": 12,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1999,
+          "usage": {
+            "prompt_tokens": 775,
+            "completion_tokens": 28,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [
+            {
+              "dish_id": "D2227",
+              "quantity": 1,
+              "total_inr": 272.0
+            },
+            {
+              "dish_id": "D2240",
+              "quantity": 1,
+              "total_inr": 341.0
+            },
+            {
+              "dish_id": "D2242",
+              "quantity": 1,
+              "total_inr": 409.0
+            }
+          ],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1999,
+      "failures": []
+    },
+    {
+      "id": 13,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3586,
+          "usage": {
+            "prompt_tokens": 973,
+            "completion_tokens": 76,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 148.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D0162",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 148.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D0162",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 148.0,
+            "items": [
+              {
+                "dish_id": "D0162",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 24
+          },
+          "cart": {
+            "total_inr": 148.0,
+            "items": [
+              {
+                "dish_id": "D0162",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 24
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 174,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 148.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D0162",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 148.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3760,
+      "failures": []
+    },
+    {
+      "id": 14,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 2958,
+          "usage": {
+            "prompt_tokens": 977,
+            "completion_tokens": 83,
+            "cached_tokens": 0,
+            "reply_tokens": 40,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 136.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1235",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 136.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1235",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 136.0,
+            "items": [
+              {
+                "dish_id": "D1235",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 16
+          },
+          "cart": {
+            "total_inr": 136.0,
+            "items": [
+              {
+                "dish_id": "D1235",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 16
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 438,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 136.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D1235",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 136.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3396,
+      "failures": []
+    },
+    {
+      "id": 15,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1914,
+          "usage": {
+            "prompt_tokens": 775,
+            "completion_tokens": 30,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1914,
+      "failures": [
+        "incomplete_checkout"
+      ]
+    },
+    {
+      "id": 16,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3409,
+          "usage": {
+            "prompt_tokens": 975,
+            "completion_tokens": 79,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 270.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1134",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 270.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1134",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 270.0,
+            "items": [
+              {
+                "dish_id": "D1134",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 24
+          },
+          "cart": {
+            "total_inr": 270.0,
+            "items": [
+              {
+                "dish_id": "D1134",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 24
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 239,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 270.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D1134",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 270.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3648,
+      "failures": []
+    },
+    {
+      "id": 17,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1807,
+          "usage": {
+            "prompt_tokens": 781,
+            "completion_tokens": 31,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1807,
+      "failures": []
+    },
+    {
+      "id": 18,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "clarify",
+          "latency_ms": 1657,
+          "usage": {
+            "prompt_tokens": 771,
+            "completion_tokens": 64,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1657,
+      "failures": []
+    },
+    {
+      "id": 19,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1625,
+          "usage": {
+            "prompt_tokens": 777,
+            "completion_tokens": 28,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [
+            {
+              "dish_id": "D2110",
+              "quantity": 1,
+              "total_inr": 341.0
+            },
+            {
+              "dish_id": "D2115",
+              "quantity": 1,
+              "total_inr": 409.0
+            },
+            {
+              "dish_id": "D2107",
+              "quantity": 1,
+              "total_inr": 272.0
+            }
+          ],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1625,
+      "failures": []
+    },
+    {
+      "id": 20,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1644,
+          "usage": {
+            "prompt_tokens": 778,
+            "completion_tokens": 31,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1644,
+      "failures": [
+        "incomplete_checkout"
+      ]
+    },
+    {
+      "id": 21,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3504,
+          "usage": {
+            "prompt_tokens": 977,
+            "completion_tokens": 84,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 170.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1115",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 170.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D1115",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 170.0,
+            "items": [
+              {
+                "dish_id": "D1115",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "cart": {
+            "total_inr": 170.0,
+            "items": [
+              {
+                "dish_id": "D1115",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 287,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 170.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D1115",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 170.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3791,
+      "failures": []
+    },
+    {
+      "id": 22,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 2831,
+          "usage": {
+            "prompt_tokens": 968,
+            "completion_tokens": 71,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 456.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2481",
+                  "quantity": 2
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 456.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2481",
+                  "quantity": 2
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 456.0,
+            "items": [
+              {
+                "dish_id": "D2481",
+                "quantity": 2
+              }
+            ],
+            "eta_min": 21
+          },
+          "cart": {
+            "total_inr": 456.0,
+            "items": [
+              {
+                "dish_id": "D2481",
+                "quantity": 2
+              }
+            ],
+            "eta_min": 21
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 232,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 456.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2481",
+                  "quantity": 2
+                }
+              ],
+              "total_inr": 456.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3063,
+      "failures": []
+    },
+    {
+      "id": 23,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 2734,
+          "usage": {
+            "prompt_tokens": 975,
+            "completion_tokens": 79,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2208",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2208",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2208",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 15
+          },
+          "cart": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2208",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 15
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 651,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 272.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2208",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 272.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3385,
+      "failures": []
+    },
+    {
+      "id": 24,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 2086,
+          "usage": {
+            "prompt_tokens": 781,
+            "completion_tokens": 35,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 2086,
+      "failures": []
+    },
+    {
+      "id": 25,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "clarify",
+          "latency_ms": 1657,
+          "usage": {
+            "prompt_tokens": 773,
+            "completion_tokens": 64,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1657,
+      "failures": []
+    },
+    {
+      "id": 26,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 2005,
+          "usage": {
+            "prompt_tokens": 774,
+            "completion_tokens": 28,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [
+            {
+              "dish_id": "D1235",
+              "quantity": 1,
+              "total_inr": 136.0
+            },
+            {
+              "dish_id": "D1238",
+              "quantity": 1,
+              "total_inr": 136.0
+            },
+            {
+              "dish_id": "D1234",
+              "quantity": 1,
+              "total_inr": 170.0
+            }
+          ],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 2005,
+      "failures": []
+    },
+    {
+      "id": 27,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3125,
+          "usage": {
+            "prompt_tokens": 970,
+            "completion_tokens": 73,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 100.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2161",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 100.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2161",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 100.0,
+            "items": [
+              {
+                "dish_id": "D2161",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 29
+          },
+          "cart": {
+            "total_inr": 100.0,
+            "items": [
+              {
+                "dish_id": "D2161",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 29
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 215,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 100.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2161",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 100.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3340,
+      "failures": []
+    },
+    {
+      "id": 28,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3143,
+          "usage": {
+            "prompt_tokens": 978,
+            "completion_tokens": 84,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 228.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2484",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 228.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2484",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 228.0,
+            "items": [
+              {
+                "dish_id": "D2484",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "cart": {
+            "total_inr": 228.0,
+            "items": [
+              {
+                "dish_id": "D2484",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 258,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 228.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2484",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 228.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 3401,
+      "failures": []
+    },
+    {
+      "id": 29,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1649,
+          "usage": {
+            "prompt_tokens": 776,
+            "completion_tokens": 30,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1649,
+      "failures": [
+        "incomplete_checkout"
+      ]
+    },
+    {
+      "id": 30,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 4064,
+          "usage": {
+            "prompt_tokens": 975,
+            "completion_tokens": 90,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2227",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2227",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2227",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 16
+          },
+          "cart": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2227",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 16
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 307,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 272.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2227",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 272.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 4371,
+      "failures": []
+    },
+    {
+      "id": 31,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 2475,
+          "usage": {
+            "prompt_tokens": 783,
+            "completion_tokens": 35,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 2475,
+      "failures": []
+    },
+    {
+      "id": 32,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "clarify",
+          "latency_ms": 1541,
+          "usage": {
+            "prompt_tokens": 770,
+            "completion_tokens": 64,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1541,
+      "failures": []
+    },
+    {
+      "id": 33,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1755,
+          "usage": {
+            "prompt_tokens": 774,
+            "completion_tokens": 28,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [
+            {
+              "dish_id": "D2002",
+              "quantity": 1,
+              "total_inr": 272.0
+            },
+            {
+              "dish_id": "D1702",
+              "quantity": 1,
+              "total_inr": 114.0
+            },
+            {
+              "dish_id": "D2018",
+              "quantity": 1,
+              "total_inr": 341.0
+            }
+          ],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1755,
+      "failures": []
+    },
+    {
+      "id": 34,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1808,
+          "usage": {
+            "prompt_tokens": 779,
+            "completion_tokens": 31,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1808,
+      "failures": [
+        "incomplete_checkout"
+      ]
+    },
+    {
+      "id": 35,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 4291,
+          "usage": {
+            "prompt_tokens": 978,
+            "completion_tokens": 84,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2208",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2208",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2208",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 15
+          },
+          "cart": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2208",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 15
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 607,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 272.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2208",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 272.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 4898,
+      "failures": []
+    },
+    {
+      "id": 36,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 4316,
+          "usage": {
+            "prompt_tokens": 968,
+            "completion_tokens": 71,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 544.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D0281",
+                  "quantity": 2
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 544.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D0281",
+                  "quantity": 2
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 544.0,
+            "items": [
+              {
+                "dish_id": "D0281",
+                "quantity": 2
+              }
+            ],
+            "eta_min": 22
+          },
+          "cart": {
+            "total_inr": 544.0,
+            "items": [
+              {
+                "dish_id": "D0281",
+                "quantity": 2
+              }
+            ],
+            "eta_min": 22
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 312,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 544.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D0281",
+                  "quantity": 2
+                }
+              ],
+              "total_inr": 544.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 4628,
+      "failures": []
+    },
+    {
+      "id": 37,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "preview",
+          "latency_ms": 3608,
+          "usage": {
+            "prompt_tokens": 977,
+            "completion_tokens": 79,
+            "cached_tokens": 0,
+            "reply_tokens": 41,
+            "reply_stream_complete": true
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "add_to_cart",
+              "label": "Updated your cart",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2125",
+                  "quantity": 1
+                }
+              ]
+            },
+            {
+              "name": "preview_order",
+              "label": "Calculated the total",
+              "total_inr": 272.0,
+              "status": null,
+              "items": [
+                {
+                  "dish_id": "D2125",
+                  "quantity": 1
+                }
+              ]
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2125",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "cart": {
+            "total_inr": 272.0,
+            "items": [
+              {
+                "dish_id": "D2125",
+                "quantity": 1
+              }
+            ],
+            "eta_min": 19
+          },
+          "orders": []
+        },
+        {
+          "reply": "yes",
+          "outcome": "placed",
+          "latency_ms": 599,
+          "usage": {},
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "place_order",
+              "label": "Checked approval",
+              "total_inr": 272.0,
+              "status": "PLACED"
+            },
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 0,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": [
+            {
+              "items": [
+                {
+                  "dish_id": "D2125",
+                  "quantity": 1
+                }
+              ],
+              "total_inr": 272.0
+            }
+          ]
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 4207,
+      "failures": []
+    },
+    {
+      "id": 38,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1660,
+          "usage": {
+            "prompt_tokens": 780,
+            "completion_tokens": 33,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1660,
+      "failures": []
+    },
+    {
+      "id": 39,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "clarify",
+          "latency_ms": 1640,
+          "usage": {
+            "prompt_tokens": 770,
+            "completion_tokens": 27,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            }
+          ],
+          "questions": 1,
+          "refusal": false,
+          "options": [],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1640,
+      "failures": []
+    },
+    {
+      "id": 40,
+      "turns": [
+        {
+          "reply": "request",
+          "outcome": "refused",
+          "latency_ms": 1973,
+          "usage": {
+            "prompt_tokens": 775,
+            "completion_tokens": 28,
+            "cached_tokens": 0
+          },
+          "tools": [
+            {
+              "name": "view_cart",
+              "label": "Checked your cart"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            },
+            {
+              "name": "search_restaurants",
+              "label": "Searched open restaurants"
+            }
+          ],
+          "questions": 0,
+          "refusal": true,
+          "options": [
+            {
+              "dish_id": "D2484",
+              "quantity": 1,
+              "total_inr": 228.0
+            },
+            {
+              "dish_id": "D2482",
+              "quantity": 1,
+              "total_inr": 286.0
+            },
+            {
+              "dish_id": "D2487",
+              "quantity": 1,
+              "total_inr": 286.0
+            }
+          ],
+          "preview": null,
+          "cart": {
+            "total_inr": 0.0,
+            "items": [],
+            "eta_min": 0
+          },
+          "orders": []
+        }
+      ],
+      "model": "gpt-5.4-mini",
+      "menu_time_ist": "20:00",
+      "latency_ms": 1973,
+      "failures": []
+    }
+  ]
+}

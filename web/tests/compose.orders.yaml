@@ -1,0 +1,17 @@
+# Test-only process for an already initialized local database.
+services:
+  app:
+    command:
+      - python
+      - -c
+      - |
+        from datetime import timedelta
+        import uvicorn
+        from app.domain import commerce
+        def accelerated(start, eta, prep):
+            return dict(placed_at=start, accepted_at=start+timedelta(seconds=4),
+                preparing_at=start+timedelta(seconds=12),
+                dispatched_at=start+timedelta(seconds=18),
+                delivery_at=start+timedelta(seconds=24))
+        commerce.schedule = accelerated
+        uvicorn.run("app.main:app", host="0.0.0.0", port=8000)

@@ -79,10 +79,12 @@ ALLERGEN = (
 
 def restrictions(t):
     def amount(pattern):
+        # Accept both Indian and Western thousands separators in displayed prices.
+        rupees = r"(?:\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:,\d{3})+|\d+)"
         matches = re.finditer(
-            pattern + r"\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\b(?!\s*(?:min|minute))", t
+            pattern + rf"\s*(?:₹|rs\.?|inr)?\s*({rupees}(?:\.\d+)?)\b(?!\s*min)", t
         )
-        return min((float(m[1]) for m in matches), default=None)
+        return min((float(m[1].replace(",", "")) for m in matches), default=None)
 
     eta = re.findall(r"(\d+)\s*(?:mins?|minutes?)\b", t)
     allergies = re.findall(rf"({ALLERGEN})[- ]free\b", t)

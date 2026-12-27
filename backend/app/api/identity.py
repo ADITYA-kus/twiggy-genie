@@ -24,11 +24,12 @@ router = APIRouter(prefix="/api")
 DB = Annotated[AsyncSession, Depends(database)]
 hasher = PasswordHasher()
 COOKIE = "twiggy_session"
+ASSISTANT_TTL = timedelta(hours=1)
 attempts: dict[tuple, deque] = {}
 
 
 async def throttle(request: Request):
-    # A single API process for Day 1. Move to shared storage before adding workers.
+    # The rate limit is per process. Multiple workers would need shared counters.
     key = (request.client.host if request.client else "", request.url.path)
     now = time.monotonic()
     if len(attempts) > 2048:
@@ -85,6 +86,7 @@ def issue(db, user_id, kind):
         "eval": timedelta(hours=24),
         "session": timedelta(hours=12),
         "genie": timedelta(minutes=2),
+        "assistant": ASSISTANT_TTL,
     }[kind]
     db.add(
         Token(
@@ -97,16 +99,21 @@ def issue(db, user_id, kind):
     return raw
 
 
-async def owner(db, raw, kind):
+async def credential(db, raw, kind):
     if not raw or len(raw) > 128:
         return None
     return await db.scalar(
-        select(Token.user_id).where(
+        select(Token).where(
             Token.digest == digest(raw),
             Token.kind.in_(kind if isinstance(kind, tuple) else (kind,)),
             Token.expires_at > datetime.now(UTC),
         )
     )
+
+
+async def owner(db, raw, kind):
+    token = await credential(db, raw, kind)
+    return token.user_id if token else None
 
 
 async def current(request: Request, db: DB):
@@ -201,8 +208,36 @@ async def login(data: Login, db: DB, response: Response):
     return await begin_session(db, user.id, response)
 
 
+CurrentUser = Annotated[UUID, Depends(current)]
+
+
+@router.post("/mcp/token", dependencies=[Depends(csrf), Depends(throttle)])
+async def assistant_token(user_id: CurrentUser, db: DB, response: Response):
+    """Connect an external MCP client to this signed-in account."""
+    token = issue(db, user_id, "assistant")
+    await db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {"token": token, "expires_in": int(ASSISTANT_TTL.total_seconds())}
+
+
+async def disconnect_assistants(db, user_id):
+    await db.execute(
+        delete(Token).where(Token.user_id == user_id, Token.kind == "assistant")
+    )
+
+
+@router.delete("/mcp/token", dependencies=[Depends(csrf)])
+async def revoke_assistants(user_id: CurrentUser, db: DB):
+    await disconnect_assistants(db, user_id)
+    await db.commit()
+    return {"ok": True}
+
+
 @router.post("/auth/logout", dependencies=[Depends(csrf)])
 async def logout(request: Request, response: Response, db: DB):
+    user_id = await owner(db, request.cookies.get(COOKIE), "session")
+    if user_id:
+        await disconnect_assistants(db, user_id)
     await db.execute(
         delete(Token).where(
             Token.digest == digest(request.cookies.get(COOKIE, "")),
@@ -212,9 +247,6 @@ async def logout(request: Request, response: Response, db: DB):
     await db.commit()
     response.delete_cookie(COOKIE)
     return {"ok": True}
-
-
-CurrentUser = Annotated[UUID, Depends(current)]
 
 
 @router.get("/profile")

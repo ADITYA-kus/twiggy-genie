@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.api import identity
 from app.config import settings
 from app.db.models import Base
 from app.db.session import Session
@@ -17,6 +18,12 @@ from scripts.seed import seed
 
 URL = settings.public_origin
 FIXTURE = Path(__file__).resolve().parents[1] / "data" / "demo.json"
+
+
+@pytest.fixture(autouse=True)
+def isolate_throttle(monkeypatch):
+    # Independent scenarios share the ASGI client IP. Keep all limits within each test.
+    monkeypatch.setattr(identity, "attempts", {})
 
 
 @pytest.fixture(scope="session")

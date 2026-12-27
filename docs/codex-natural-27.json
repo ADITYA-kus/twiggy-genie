@@ -1,0 +1,28 @@
+{
+  "client": "Codex CLI",
+  "scope": "Local Streamable HTTP, disposable web account, two separate natural-language prompts, explicit synthetic approval",
+  "phases": [
+    {
+      "calls": [
+        "search_restaurants",
+        "add_to_cart",
+        "view_cart",
+        "preview_order"
+      ],
+      "confirmation_requested": true,
+      "orders_before_approval": 0,
+      "cart_inr": 272
+    },
+    {
+      "calls": [
+        "place_order",
+        "track_order",
+        "cancel_order"
+      ],
+      "orders": 1,
+      "status": "CANCELLED",
+      "cart_empty": true,
+      "total_inr": 272
+    }
+  ]
+}

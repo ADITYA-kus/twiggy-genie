@@ -113,9 +113,13 @@ async def city_reference(db, city_name):
     ).one()
 
 
-async def search(db, user_id, filters: Filters, restaurant_id=None):
+async def search(
+    db, user_id, filters: Filters, restaurant_id=None, *, limits=None, cuisines=None
+):
     profile = await db.get(Profile, user_id)
     ceiling = profile.budget_paise
+    if limits:
+        ceiling = limits.ceiling(ceiling)
     if filters.max_price_inr is not None:
         ceiling = min(ceiling, paise(filters.max_price_inr))
     city = func.lower(Restaurant.city) == profile.city.lower()
@@ -151,8 +155,16 @@ async def search(db, user_id, filters: Filters, restaurant_id=None):
     for r, d in (await db.execute(stmt)).all():
         if not is_open(r, now) or not eligible(profile.diet, set(profile.allergens), d):
             continue
+        if limits and not eligible(limits.diet, set(limits.allergens), d):
+            continue
         if filters.veg_only and d.veg_class != "veg":
             continue
+        eta = d.prep_min + travel_minutes((lat, lng), (r.lat, r.lng))
+        if limits and limits.max_eta_min is not None and eta > limits.max_eta_min:
+            continue
+        # Keep the web filter choices stable across queries and the result cap.
+        if cuisines is not None and r.cuisine.strip():
+            cuisines.add(r.cuisine.strip())
         if filters.cuisine.strip().casefold() not in r.cuisine.casefold():
             continue
         if (
@@ -160,7 +172,6 @@ async def search(db, user_id, filters: Filters, restaurant_id=None):
             not in f"{r.name} {r.cuisine} {d.name}".casefold()
         ):
             continue
-        eta = d.prep_min + travel_minutes((lat, lng), (r.lat, r.lng))
         if filters.max_eta_min is not None and eta > filters.max_eta_min:
             continue
         if r.id not in by_id:
@@ -208,7 +219,7 @@ async def search(db, user_id, filters: Filters, restaurant_id=None):
     return response
 
 
-async def menu(db, user_id, restaurant_id, filters: Filters):
+async def menu(db, user_id, restaurant_id, filters: Filters, *, limits=None):
     restaurant = await db.get(Restaurant, restaurant_id)
     profile = await db.get(Profile, user_id)
     if not restaurant or restaurant.city.casefold() != profile.city.casefold():
@@ -222,7 +233,7 @@ async def menu(db, user_id, restaurant_id, filters: Filters):
         raise Refusal(
             "RESTAURANT_CLOSED", "Restaurant is closed.", "Choose an open restaurant."
         )
-    found = await search(db, user_id, filters, restaurant_id)
+    found = await search(db, user_id, filters, restaurant_id, limits=limits)
     dishes = found.restaurants[0].dishes if found.restaurants else []
     count = await db.scalar(
         select(func.count())

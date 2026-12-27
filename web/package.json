@@ -4,20 +4,22 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test -c playwright.config.mjs"
   },
   "dependencies": {
+    "lucide-react": "^0.562.0",
     "next": "^16.0.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "lucide-react": "^0.562.0"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "typescript": "^5.9",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.1",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "tailwindcss": "^4.1",
-    "@tailwindcss/postcss": "^4.1"
+    "typescript": "^5.9"
   }
 }

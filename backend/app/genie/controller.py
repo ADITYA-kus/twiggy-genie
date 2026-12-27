@@ -247,6 +247,15 @@ class Controller:
         alternative = state.pop("alternative_request", None)
         await self.call("view_cart")
         cart = self.cart
+        # MCP clients can edit independently between the browser claim and tool call.
+        if (
+            message.expected_cart_version is not None
+            and message.expected_cart_version != cart["cart_version"]
+        ):
+            return self.reply(
+                "blocked",
+                "Your cart changed. Check the updated quantities before retrying.",
+            )
         lines = cart["items"]
         limits = Limits(**state.get("limits", {})).tighten(
             Limits(**cart["constraints"])
@@ -424,7 +433,9 @@ class Controller:
                 quantity=int(control[3]) if control[3] else None,
             )
         elif option:
-            change = Change(action="add", quantity=option["quantity"])
+            change = Change(
+                action="add", quantity=message.option_quantity or option["quantity"]
+            )
         elif alternative and text == "show alternatives" and not lines:
             change = Change(action="find", **alternative)
         elif asks_availability(text):
@@ -549,10 +560,15 @@ class Controller:
                 target,
             )
         state.pop("options", None)
+        removed = (
+            f"{target['name']} removed. "
+            if action == "remove" or (action == "set" and change.quantity == 0)
+            else ""
+        )
         if not self.cart["items"]:
             state.pop("limits", None)
-            return self.reply("cart", "Your cart is empty.")
-        return await self.preview()
+            return self.reply("cart", removed + "Your cart is empty.")
+        return removed + await self.preview()
 
     async def matches(self, change, limits, target, quantity):
         q = change.query.casefold()
@@ -603,7 +619,15 @@ class Controller:
                 if limits.max_eta_min is not None and d["eta_min"] > limits.max_eta_min:
                     continue
                 if round(d["price_inr"] * 100) * quantity <= remaining:
-                    choices.append(dict(d, restaurant=r["name"], quantity=quantity))
+                    choices.append(
+                        dict(
+                            d,
+                            restaurant=r["name"],
+                            cuisine=r["cuisine"],
+                            rating=r["rating"],
+                            quantity=quantity,
+                        )
+                    )
         if change.action == "find":
             hour = int(menu_time(now())[:2])
             return sorted(choices, key=lambda d: browse_rank(d, hour))

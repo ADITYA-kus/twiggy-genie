@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from app.api.identity import owner
+from app.api.identity import credential
 from app.config import settings
 from app.db.session import Session
 from app.domain.commerce import (
@@ -116,12 +116,17 @@ async def search_restaurants(
         max_eta_min=max_eta_min,
         sort=sort,
     )
-    async with Session() as db:
-        return await search(db, ctx.request_context.request.state.user_id, filters)
+    async with commerce.transaction(caller(ctx)) as db:
+        limits = await commerce.shared_limits(db, caller(ctx)) if shared(ctx) else None
+        return await search(db, caller(ctx), filters, limits=limits)
 
 
 def caller(ctx: Context):
     return ctx.request_context.request.state.user_id
+
+
+def shared(ctx: Context):
+    return ctx.request_context.request.state.shared_account
 
 
 @mcp.tool()
@@ -142,8 +147,9 @@ async def get_menu(
         max_price_inr=max_price_inr,
         max_eta_min=max_eta_min,
     )
-    async with Session() as db:
-        return await menu(db, caller(ctx), restaurant_id, filters)
+    async with commerce.transaction(caller(ctx)) as db:
+        limits = await commerce.shared_limits(db, caller(ctx)) if shared(ctx) else None
+        return await menu(db, caller(ctx), restaurant_id, filters, limits=limits)
 
 
 @mcp.tool()
@@ -169,13 +175,14 @@ async def add_to_cart(
             constraints=constraints,
             expected_cart_version=expected_cart_version,
         ),
+        browser=shared(ctx),
     )
 
 
 @mcp.tool()
 async def view_cart(ctx: Context) -> Basket:
     """Show current items, total in INR, ETA, version and any blocking issues."""
-    return await commerce.view(caller(ctx))
+    return await commerce.view(caller(ctx), shared=shared(ctx))
 
 
 @mcp.tool()
@@ -183,7 +190,9 @@ async def preview_order(
     ctx: Context, expected_cart_version: Version | None = None
 ) -> Quote:
     """Display this itemized five-minute quote to the user and wait for explicit approval."""
-    return await commerce.preview(caller(ctx), expected_cart_version)
+    return await commerce.preview(
+        caller(ctx), expected_cart_version, shared=shared(ctx)
+    )
 
 
 @mcp.tool()
@@ -194,6 +203,7 @@ async def place_order(
     return await commerce.place(
         caller(ctx),
         Placement(confirmation_id=confirmation_id, reconfirmation_id=reconfirmation_id),
+        shared=shared(ctx),
     )
 
 
@@ -218,15 +228,16 @@ class AuthenticatedMCP:
     async def __call__(self, scope, receive, send):
         req = Request(scope)
         scheme, _, raw = req.headers.get("authorization", "").partition(" ")
-        user_id = None
+        token = None
         if scheme.lower() == "bearer":
             async with Session() as db:
-                user_id = await owner(db, raw, ("eval", "genie"))
-        if not user_id:
+                token = await credential(db, raw, ("eval", "genie", "assistant"))
+        if not token:
             return await JSONResponse(
                 {"detail": "Bearer token required"},
                 status_code=401,
                 headers={"WWW-Authenticate": "Bearer"},
             )(scope, receive, send)
-        req.state.user_id = user_id
+        req.state.user_id = token.user_id
+        req.state.shared_account = token.kind == "assistant"
         await self.transport(scope, receive, send)

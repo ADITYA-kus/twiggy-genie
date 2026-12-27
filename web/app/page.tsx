@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import Genie from "./genie";
+import Orders from "./orders";
+import { Loading } from "./feedback";
+import { Catalogue, defaults } from "./catalogue";
 import {
   ArrowRight,
-  Clock3,
   Leaf,
   LogOut,
   MapPin,
-  Search,
   SlidersHorizontal,
-  Star,
   Utensils,
 } from "lucide-react";
 
@@ -21,28 +21,7 @@ type Profile = {
   allergens: string[];
   budget: number;
 };
-type Dish = {
-  dish_id: string;
-  name: string;
-  price_inr: number;
-  eta_min: number;
-  spice: number;
-  veg_class: string;
-  allergens: string[] | null;
-};
-type Menu = {
-  restaurant_id: string;
-  name: string;
-  cuisine: string;
-  rating: number;
-  dishes: Dish[];
-};
-type Results = {
-  restaurants: Menu[];
-  dataset: string | null;
-  explanation?: string | null;
-};
-type View = "signup" | "login" | "profile" | "search" | "chat";
+type View = "signup" | "login" | "profile" | "search" | "chat" | "orders";
 const diets: Record<string, string> = {
   veg: "Vegetarian",
   jain: "Jain",
@@ -72,25 +51,37 @@ export default function Home() {
   const [view, setView] = useState<View>("signup");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const [results, setResults] = useState<Results | null>(null);
+  const [filters, setFilters] = useState(defaults);
+  const [review, setReview] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [editingCart, setEditingCart] = useState(false);
+  const [initializing, initialize] = useState(true);
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    content.current?.focus({ preventScroll: true });
+  }, [view]);
   const editing = view === "profile";
   const login = view === "login";
 
-  function go(next: View) {
+  function go(next: View, openCart = false) {
+    setReview(openCart);
     setError("");
     setView(next);
   }
   async function browse(p: Profile) {
     setProfile(p);
     go("chat");
-    setResults(null);
-    setResults(await request("restaurants"));
+    setFilters(defaults);
   }
   useEffect(() => {
     request("profile")
       .then(browse, () => {})
       .catch((e) => setError(e.message))
-      .finally(() => setBusy(false));
+      .finally(() => {
+        initialize(false);
+        setBusy(false);
+      });
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -100,14 +91,6 @@ export default function Home() {
     setBusy(true);
     setError("");
     try {
-      if (view === "search") {
-        const params = new URLSearchParams();
-        form.forEach((v, k) => {
-          if (v) params.set(k, String(v));
-        });
-        setResults(await request("restaurants?" + params));
-        return;
-      }
       const details = {
         city: field("city"),
         address: field("address"),
@@ -140,7 +123,8 @@ export default function Home() {
     try {
       await request("auth/logout", "POST");
       setProfile(null);
-      setResults(null);
+      setFilters(defaults);
+      setDraft("");
       go("login");
     } catch (e) {
       setError((e as Error).message);
@@ -156,23 +140,45 @@ export default function Home() {
           Twiggy <i>Genie</i>
         </div>
         {profile ? (
-          <div className="flex items-center gap-4">
+          <div
+            className="account-nav flex items-center gap-4"
+            role="navigation"
+            aria-label="Main"
+          >
             <button
               className="link"
-              disabled={busy}
-              onClick={() => go(view === "chat" ? "search" : "chat")}
+              disabled={busy || editingCart}
+              aria-current={view === "chat" ? "page" : undefined}
+              onClick={() => go("chat")}
             >
-              {view === "chat" ? "Menu" : "Genie"}
+              Genie
             </button>
             <button
-              disabled={busy}
+              className="link"
+              disabled={busy || editingCart}
+              aria-current={view === "search" ? "page" : undefined}
+              onClick={() => go("search")}
+            >
+              Menu
+            </button>
+            <button
+              className="link"
+              disabled={busy || editingCart}
+              aria-current={view === "orders" ? "page" : undefined}
+              onClick={() => go("orders")}
+            >
+              My Orders
+            </button>
+            <button
+              disabled={busy || editingCart}
               className="link flex items-center gap-1"
+              aria-current={editing ? "page" : undefined}
               onClick={() => go("profile")}
             >
               <SlidersHorizontal size={16} /> Profile
             </button>
             <button
-              disabled={busy}
+              disabled={busy || editingCart}
               aria-label="Sign out"
               title="Sign out"
               onClick={logout}
@@ -186,242 +192,199 @@ export default function Home() {
           </span>
         )}
       </header>
-      {view === "chat" && profile ? (
-        <Genie
-          city={profile.city}
-          diet={diets[profile.diet]}
-          budget={profile.budget}
-          allergens={profile.allergens}
-          menu={() => go("search")}
-        />
-      ) : view !== "search" ? (
-        <div className="welcome">
-          <section className="intro">
-            <div className="eyebrow">
-              <Leaf size={17} /> PERSONAL FOOD FINDER
-            </div>
-            <h1>
-              Find a meal
-              <br />
-              that <em>fits you.</em>
-            </h1>
-            <p>
-              Tell Genie what you’re craving. Check the ingredients, delivery
-              time and total before you confirm.
-            </p>
-            <div className="sample">
-              <div>
-                <b>Masala Dosa</b>
-                <strong>₹130</strong>
-              </div>
-              <div>
-                <span>Dosa Corner</span>
-                <span>South Indian</span>
-              </div>
-            </div>
-            <small>Sample dish · Simulated menu and delivery</small>
-          </section>
-          <form key={view} className="panel" onSubmit={submit}>
-            <h2>
-              {editing
-                ? "Your food profile"
-                : login
-                  ? "Welcome back"
-                  : "Create your profile"}
-            </h2>
+      {profile && !editing && error && <p role="alert">{error}</p>}
+      <div
+        ref={content}
+        tabIndex={-1}
+        className="view"
+        role="region"
+        aria-label={
+          view === "chat" ? "Genie" : view === "search" ? "Menu" : view
+        }
+      >
+        {initializing ? (
+          <Loading label="Opening Twiggy Genie…" />
+        ) : view === "orders" ? (
+          <Orders
+            menu={() => go("search")}
+            review={() => go("chat", true)}
+            onBusy={setEditingCart}
+          />
+        ) : view === "chat" && profile ? (
+          <Genie
+            city={profile.city}
+            diet={profile.diet}
+            openCart={review}
+            history={() => go("orders")}
+            draft={draft}
+            write={setDraft}
+            onBusy={setEditingCart}
+            budget={profile.budget}
+            allergens={profile.allergens}
+            menu={() => go("search")}
+          />
+        ) : view !== "search" ? (
+          <div className={editing ? "profile-view" : "welcome"}>
             {!editing && (
-              <>
-                <label>
-                  Email
-                  <input
-                    required
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                  />
-                </label>
-                <label>
-                  Password
-                  <input
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    name="password"
-                    type="password"
-                    autoComplete={login ? "current-password" : "new-password"}
-                    placeholder="At least 8 characters"
-                  />
-                </label>
-              </>
-            )}
-            {!login && (
-              <>
-                <div className="pair">
-                  <label>
-                    City
-                    <input
-                      name="city"
-                      required
-                      defaultValue={profile?.city ?? "Bengaluru"}
-                    />
-                  </label>
-                  <label>
-                    Delivery address
-                    <input
-                      name="address"
-                      required
-                      defaultValue={profile?.address}
-                      placeholder="Demo address"
-                    />
-                  </label>
+              <section className="intro">
+                <div className="eyebrow">
+                  <Leaf size={17} /> PERSONAL FOOD FINDER
                 </div>
-                <div className="pair">
+                <h1>
+                  Find a meal <br />
+                  that <em>fits you.</em>
+                </h1>
+                <p>
+                  Tell Genie what you’re craving. Check the ingredients,
+                  delivery time and total before you confirm.
+                </p>
+                <div className="sample">
+                  <div>
+                    <b>Masala Dosa</b>
+                    <strong>₹130</strong>
+                  </div>
+                  <div>
+                    <span>Dosa Corner</span>
+                    <span>South Indian</span>
+                  </div>
+                </div>
+                <small>Sample dish · Simulated menu and delivery</small>
+              </section>
+            )}
+            <form key={view} className="panel" onSubmit={submit}>
+              {editing ? (
+                <h1>
+                  Your food <em>profile</em>
+                </h1>
+              ) : (
+                <h2>{login ? "Welcome back" : "Create your profile"}</h2>
+              )}
+              {!editing && (
+                <>
                   <label>
-                    Diet
-                    <select name="diet" defaultValue={profile?.diet}>
-                      {Object.entries(diets).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Budget (₹)
+                    Email
                     <input
-                      name="budget"
-                      type="number"
                       required
-                      min={0}
-                      step="0.01"
-                      defaultValue={profile?.budget ?? 300}
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
                     />
                   </label>
-                </div>
-                <label>
-                  Allergens · optional
-                  <input
-                    name="allergens"
-                    placeholder="Peanut, egg, dairy"
-                    defaultValue={profile?.allergens.join(", ")}
-                  />
-                </label>
-              </>
-            )}
-            {error && <p role="alert">{error}</p>}
-            <button className="primary" disabled={busy}>
-              {busy
-                ? "Loading…"
-                : editing
-                  ? "Save changes"
+                  <label>
+                    Password
+                    <input
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      name="password"
+                      type="password"
+                      autoComplete={login ? "current-password" : "new-password"}
+                      placeholder="At least 8 characters"
+                    />
+                  </label>
+                </>
+              )}
+              {!login && (
+                <>
+                  <div className="pair">
+                    <label>
+                      City
+                      <input
+                        name="city"
+                        autoComplete="address-level2"
+                        required
+                        defaultValue={profile?.city ?? "Bengaluru"}
+                      />
+                    </label>
+                    <label>
+                      Delivery address
+                      <input
+                        name="address"
+                        autoComplete="street-address"
+                        required
+                        defaultValue={profile?.address}
+                        placeholder="Demo address"
+                      />
+                    </label>
+                  </div>
+                  <div className="pair">
+                    <label>
+                      Diet
+                      <select name="diet" defaultValue={profile?.diet}>
+                        {Object.entries(diets).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Budget (₹)
+                      <input
+                        name="budget"
+                        type="number"
+                        required
+                        min={0}
+                        step="0.01"
+                        defaultValue={profile?.budget ?? 300}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Allergens · optional
+                    <input
+                      name="allergens"
+                      aria-describedby="allergy-hint"
+                      placeholder="Peanut, egg, dairy"
+                      defaultValue={profile?.allergens.join(", ")}
+                    />
+                    <span className="field-hint" id="allergy-hint">
+                      Separate allergens with commas. Listings may be
+                      incomplete. Check with the restaurant.
+                    </span>
+                  </label>
+                </>
+              )}
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" disabled={busy || editingCart}>
+                {busy
+                  ? "Loading…"
+                  : editing
+                    ? "Save changes"
+                    : login
+                      ? "Sign in"
+                      : "Start chatting"}{" "}
+                <ArrowRight size={18} />
+              </button>
+              <button
+                disabled={busy || editingCart}
+                type="button"
+                className="link"
+                onClick={() =>
+                  go(editing ? "chat" : login ? "signup" : "login")
+                }
+              >
+                {editing
+                  ? "Cancel"
                   : login
-                    ? "Sign in"
-                    : "Start chatting"}{" "}
-              <ArrowRight size={18} />
-            </button>
-            <button
-              disabled={busy}
-              type="button"
-              className="link"
-              onClick={() => go(editing ? "chat" : login ? "signup" : "login")}
-            >
-              {editing
-                ? "Cancel"
-                : login
-                  ? "Create a new profile"
-                  : "Already have an account? Sign in"}
-            </button>
-          </form>
-        </div>
-      ) : (
-        profile && (
-          <section className="catalogue">
-            <div className="eyebrow">
-              <MapPin size={16} />
-              {profile.city} {results?.dataset === "demo" ? " · Demo menu" : ""}
-            </div>
-            <h1>
-              On the <em>menu</em>
-            </h1>
-            <p>
-              {diets[profile.diet]} · Up to ₹{profile.budget}
-              {profile.allergens.length
-                ? " · Excluding " + profile.allergens.join(", ")
-                : ""}
-            </p>
-            <form className="bar" onSubmit={submit}>
-              <input
-                aria-label="Search menus"
-                name="query"
-                placeholder="Dish, cuisine or restaurant"
-              />
-              <input
-                aria-label="Maximum delivery minutes"
-                type="number"
-                min="1"
-                name="max_eta_min"
-                placeholder="Max minutes"
-              />
-              <select aria-label="Sort" name="sort">
-                <option value="eta">Fastest</option>
-                <option value="price">Lowest price</option>
-                <option value="rating">Top rated</option>
-              </select>
-              <button className="primary" disabled={busy}>
-                <Search size={18} /> Search
+                    ? "Create a new profile"
+                    : "Already have an account? Sign in"}
               </button>
             </form>
-            {error && <p role="alert">{error}</p>}
-            {results?.restaurants.length === 0 && (
-              <p>
-                {results.explanation ||
-                  "No matches. Try a different search or check your city and budget."}
-              </p>
-            )}
-            <div className="menus">
-              {results?.restaurants.map((r) => (
-                <article key={r.restaurant_id}>
-                  <h2>
-                    {r.name}
-                    <span className="tag">
-                      <Star size={14} />
-                      {r.rating}
-                    </span>
-                  </h2>
-                  <small>{r.cuisine}</small>
-                  {r.dishes.map((d) => (
-                    <div className="dish" key={d.dish_id}>
-                      <div>
-                        <b>{d.name}</b>
-                        <strong>₹{d.price_inr}</strong>
-                      </div>
-                      <div>
-                        <span>
-                          {d.veg_class} · Spice {d.spice}/5
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock3 size={14} /> {d.eta_min} min
-                        </span>
-                      </div>
-                      <small>
-                        Allergens:{" "}
-                        {d.allergens === null
-                          ? "unknown"
-                          : d.allergens.join(", ") || "none listed"}
-                      </small>
-                    </div>
-                  ))}
-                </article>
-              ))}
-            </div>
-            <small>
-              Menu data is simulated. Check ingredients directly with the
-              restaurant before eating.
-            </small>
-          </section>
-        )
-      )}
+          </div>
+        ) : (
+          profile && (
+            <Catalogue
+              profile={profile}
+              filters={filters}
+              changeFilters={setFilters}
+              onBusy={setEditingCart}
+              review={() => go("chat", true)}
+            />
+          )
+        )}
+      </div>
     </main>
   );
 }

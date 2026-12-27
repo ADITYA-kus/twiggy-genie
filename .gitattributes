@@ -7,3 +7,5 @@
 *.tsx text eol=lf
 *.css text eol=lf
 *.md text eol=lf
+# Offline handling reports verify the original bytes of these inputs.
+docs/strict-*.json text eol=lf

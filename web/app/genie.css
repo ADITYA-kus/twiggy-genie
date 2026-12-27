@@ -4,9 +4,7 @@
 .prompts button,
 .counter,
 .total,
-.compose,
-.suggestion,
-.suggestion strong {
+.compose {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -59,7 +57,6 @@
   margin-top: 26px;
 }
 .prompts button,
-.suggestion,
 .counter {
   border: 1px solid var(--line);
   border-radius: 24px;
@@ -68,7 +65,6 @@
   color: var(--green);
 }
 .prompts button:hover,
-.suggestion:hover,
 .counter button:hover {
   background: #eef1de;
 }
@@ -88,6 +84,7 @@
   font-size: 14px;
 }
 .chat-delivery small {
+  color: inherit;
   margin-left: auto;
 }
 .stream-caret {
@@ -135,17 +132,118 @@
 .exchange summary {
   cursor: pointer;
 }
-.suggestion,
 .total {
   justify-content: space-between;
 }
-.suggestion {
-  width: 100%;
-  text-align: left;
-  border-radius: 14px;
-  margin-top: 8px;
+.recommendations {
+  container-type: inline-size;
+  max-width: 480px;
+  margin: 14px 0 0;
+  padding: 0 14px 14px;
+  border: 1px solid #cbd8c5;
+  border-radius: 18px;
+  background: #fbfbf4;
+  font-size: 14px;
 }
-.suggestion small,
+.pick-heading,
+.pick-heading > div,
+.pick-restaurant span,
+.pick-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pick-heading,
+.pick-actions {
+  justify-content: space-between;
+}
+.pick-heading {
+  min-height: 44px;
+  color: var(--green);
+  font-size: 13px;
+}
+.pick-heading > div {
+  margin-right: -10px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.pick-heading button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  outline-offset: -3px;
+}
+.pick-heading button:hover {
+  background: #e8efde;
+}
+.pick-info {
+  display: grid;
+  grid-template-columns: 83px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.pick-info .dish-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: 13px;
+}
+.pick-info h3 {
+  font:
+    700 18px/1.25 Arial,
+    sans-serif;
+  letter-spacing: -0.35px;
+}
+.pick-restaurant {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 3px 0;
+}
+.pick-restaurant svg {
+  color: #bd7615;
+}
+.pick-info > div > span,
+.pick-details {
+  color: #486150;
+  font-size: 13px;
+}
+.pick-details {
+  margin: 10px 0;
+}
+.pick-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pick-actions .counter {
+  background: #fffefa;
+  gap: 3px;
+}
+.pick-actions .primary {
+  padding: 10px 15px;
+  border-radius: 24px;
+}
+.pick-actions button:disabled {
+  cursor: default;
+}
+@container (max-width: 330px) {
+  .pick-info {
+    grid-template-columns: 64px 1fr;
+    gap: 9px;
+  }
+  .pick-info h3 {
+    font-size: 16px;
+  }
+  .pick-actions .primary {
+    padding-inline: 10px;
+    flex: 1;
+    font-size: 14px;
+  }
+}
 .chatbox small {
   margin-top: 6px;
 }

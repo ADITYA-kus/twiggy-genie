@@ -52,6 +52,13 @@ def test_tightest_spoken_limits():
     assert limits.under_inr == 200 and limits.max_eta_min == 20
 
 
+def test_grouped_menu_prices():
+    limits = restrictions("show me spicy food up to ₹1,200 within 25 minutes")
+    assert limits.budget == 1200 and limits.max_eta_min == 25
+    assert restrictions("under ₹2,500.50 and under 2100").under_inr == 2100
+    assert restrictions("under ₹1,200.50, no nuts").under_inr == 1200.50
+
+
 @pytest.mark.anyio
 async def test_allergy_list_survives_followups(chat_api):
     api = chat_api

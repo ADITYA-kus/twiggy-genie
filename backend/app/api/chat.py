@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -14,7 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.api.identity import CurrentUser, csrf, throttle
 from app.config import settings
-from app.db.models import Chat, ChatTurn, Order, Preview, Profile
+from app.db.models import Cart, CartItem, Chat, ChatTurn, Dish, Order, Preview, Profile
 from app.domain import commerce as rules
 from app.domain.commerce import Command
 from app.genie.client import connect
@@ -31,6 +32,43 @@ class Message(Command):
     message_id: UUID
     text: str = Field(min_length=1, max_length=600, pattern=r"\S")
     approval: UUID | None = None
+    expected_cart_version: rules.Version | None = None
+    expected_order_id: UUID | None = None
+    option_quantity: int | None = Field(None, ge=1, le=1000, strict=True)
+
+
+async def cart_allergens(db, user_id):
+    rows = await db.execute(
+        select(Dish.id, Dish.allergens)
+        .join(CartItem, CartItem.dish_id == Dish.id)
+        .where(CartItem.user_id == user_id)
+    )
+    return {key: values for key, values in rows}
+
+
+async def display_turns(db, turns):
+    # Resolve button commands in existing conversations without rewriting stored input.
+    commands = [
+        re.fullmatch(r"(?:Set ([\w-]+) to (\d+)|Add ([\w-]+))", t.question)
+        for t in turns
+    ]
+    ids = {m[1] or m[3] for m in commands if m}
+    names = {}
+    if ids:
+        rows = await db.execute(select(Dish.id, Dish.name).where(Dish.id.in_(ids)))
+        names = dict(rows.all())
+    result = []
+    for turn, match in zip(turns, commands, strict=True):
+        text = turn.question
+        if match and (name := names.get(match[1] or match[3])):
+            if match[3]:
+                text = f"Add {name}"
+            elif match[2] == "0":
+                text = f"Remove {name}"
+            else:
+                text = f"Change {name} quantity to {match[2]}"
+        result.append({"text": text, "answer": turn.answer, "trace": turn.trace})
+    return result
 
 
 @router.get("/chat")
@@ -38,6 +76,7 @@ async def history(user_id: CurrentUser, response: Response):
     response.headers["Cache-Control"] = "no-store"
     async with transaction(user_id) as db:
         chat = await db.get(Chat, user_id)
+        allergens = await cart_allergens(db, user_id)
         has_deliveries = await db.scalar(
             select(
                 select(Order.id)
@@ -58,6 +97,7 @@ async def history(user_id: CurrentUser, response: Response):
                 .limit(40)
             )
         )
+        history_turns = await display_turns(db, list(reversed(turns)))
         if quote := state.get("quote"):
             stored = await db.get(Preview, UUID(quote["confirmation_id"]))
             profile = await db.get(Profile, user_id)
@@ -78,11 +118,9 @@ async def history(user_id: CurrentUser, response: Response):
         "eval_menu_time_ist": settings.eval_menu_time_ist,
         "has_deliveries": has_deliveries,
         "cart": result.structuredContent,
+        "cart_allergens": allergens,
         "busy": busy,
-        "turns": [
-            {"text": t.question, "answer": t.answer, "trace": t.trace}
-            for t in reversed(turns)
-        ],
+        "turns": history_turns,
     }
 
 
@@ -97,8 +135,32 @@ async def claim(user_id, message):
             )
         if chat.active and chat.lease_until > now:
             raise HTTPException(409, "Another turn is in progress.")
+        if message.expected_cart_version is not None:
+            cart = await db.get(Cart, user_id)
+            if message.expected_cart_version != (cart.version if cart else 0):
+                raise HTTPException(
+                    409,
+                    "Your cart changed. Review the updated quantities and try again.",
+                )
         profile = await db.get(Profile, user_id)
         state = chat.state.copy()
+        if message.option_quantity is not None and (
+            message.expected_cart_version is None
+            or not any(
+                message.text == "Add " + item["dish_id"]
+                for item in state.get("options", [])
+            )
+        ):
+            raise HTTPException(
+                409, "These recommendations changed. Review the latest choices."
+            )
+        if message.expected_order_id is not None and str(message.expected_order_id) != (
+            state.get("order") or {}
+        ).get("order_id"):
+            raise HTTPException(
+                409,
+                "Your latest order changed. Check the updated order before retrying.",
+            )
         quote = state.get("quote")
         if message.approval and str(message.approval) != (quote or {}).get("approval"):
             raise HTTPException(
@@ -146,6 +208,7 @@ async def finish(user_id, message, agent, answer):
         turn = await db.get(ChatTurn, (user_id, message.message_id))
         turn.answer = answer
         turn.trace = agent.trace
+        return await cart_allergens(db, user_id)
 
 
 async def process(user_id, message, agent, queue):
@@ -162,12 +225,16 @@ async def process(user_id, message, agent, queue):
                 "I couldn't finish this turn. Check the current cart and track any order before retrying.",
             )
         answer = await stream_reply(agent, answer)
-        await finish(user_id, message, agent, answer)
+        allergens = await finish(user_id, message, agent, answer)
         agent.emit("text", answer)
         agent.emit(
             "done",
             public_state(agent.state)
-            | {"outcome": agent.outcome, "usage": agent.usage},
+            | {
+                "outcome": agent.outcome,
+                "usage": agent.usage,
+                "cart_allergens": allergens,
+            },
         )
     except Exception as exc:  # noqa: BLE001 - terminate the stream without exposing internals
         log.error("Could not persist turn (%s)", type(exc).__name__)

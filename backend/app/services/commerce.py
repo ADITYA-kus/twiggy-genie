@@ -5,11 +5,13 @@ from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from sqlalchemy import delete, select, text, update
+from sqlalchemy.dialects.postgresql import insert
 
 from app.config import settings
 from app.db.models import (
     Cart,
     CartItem,
+    Chat,
     Dish,
     Order,
     OrderItem,
@@ -31,7 +33,7 @@ from app.domain.commerce import (
     Refusal,
 )
 from app.domain.food import exclusion, is_open, travel_minutes
-from app.services.search import city_reference
+from app.services.search import city_reference, search
 
 
 @asynccontextmanager
@@ -167,13 +169,13 @@ async def evaluate(db, profile, cart, items, limits):
     return Candidate(profile, cart, items, limits, dishes, restaurant, travel)
 
 
-async def current_candidate(db, profile, cart):
+async def current_candidate(db, profile, cart, active=None):
     return await evaluate(
         db,
         profile,
         cart,
         await quantities(db, cart.user_id),
-        Limits(**cart.constraints),
+        Limits(**cart.constraints).tighten(active),
     )
 
 
@@ -185,10 +187,11 @@ async def invalidate(db, user_id):
     )
 
 
-async def view(user_id):
+async def view(user_id, *, shared=False):
     async with transaction(user_id) as db:
+        limits = chat_limits(await db.get(Chat, user_id)) if shared else None
         profile, cart = await locked_cart(db, user_id)
-        return (await current_candidate(db, profile, cart)).basket()
+        return (await current_candidate(db, profile, cart, limits)).basket()
 
 
 async def delivered_meals(user_id):
@@ -237,8 +240,38 @@ async def repeat_lines(db, user_id, command, old):
     return items
 
 
-async def edit(user_id, command: Edit):
+def chat_limits(chat):
+    if chat and chat.active and chat.lease_until > rules.now():
+        raise Refusal(
+            "CHAT_BUSY", "Genie is updating this cart. Try again shortly.", status=409
+        )
+    return Limits(**chat.state.get("limits", {})) if chat else Limits()
+
+
+async def shared_limits(db, user_id):
+    limits = chat_limits(await db.get(Chat, user_id))
+    cart = await db.get(Cart, user_id)
+    return limits.tighten(Limits(**cart.constraints)) if cart else limits
+
+
+async def browse_menu(user_id, filters):
     async with transaction(user_id) as db:
+        limits = chat_limits(await db.get(Chat, user_id))
+        profile, cart = await locked_cart(db, user_id)
+        limits = limits.tighten(Limits(**cart.constraints))
+        cuisines = set()
+        result = await search(db, user_id, filters, limits=limits, cuisines=cuisines)
+        return result.model_dump() | {
+            "cuisines": sorted(cuisines, key=str.casefold),
+            "cart": (await current_candidate(db, profile, cart)).basket(),
+            "limits": limits,
+        }
+
+
+async def edit(user_id, command: Edit, *, browser=False):
+    async with transaction(user_id) as db:
+        chat = await db.get(Chat, user_id, with_for_update=True) if browser else None
+        active = chat_limits(chat) if browser else None
         profile, cart = await locked_cart(db, user_id, command.expected_cart_version)
         old = await quantities(db, user_id)
         items = (
@@ -246,7 +279,7 @@ async def edit(user_id, command: Edit):
             if command.reorder_id
             else command.candidate(old)
         )
-        limits = Limits(**cart.constraints).tighten(command.constraints)
+        limits = Limits(**cart.constraints).tighten(command.constraints).tighten(active)
         proposed = await evaluate(db, profile, cart, items, limits)
         # Permit removal even when other lines are quarantined after a profile change.
         if not (old.keys() - items.keys() and command.mode in ("set", "remove")):
@@ -265,14 +298,25 @@ async def edit(user_id, command: Edit):
         cart.restaurant_id = proposed.restaurant_id
         cart.constraints = proposed.limits.model_dump()
         cart.version += 1
+        if chat:
+            chat.state = {
+                k: v
+                for k, v in chat.state.items()
+                if k not in {"options", "clarification", "alternative_request"}
+            }
         proposed.version = cart.version
         return proposed.basket()
 
 
-async def preview(user_id, expected=None):
+async def preview(user_id, expected=None, *, shared=False):
     async with transaction(user_id) as db:
+        limits = (
+            chat_limits(await db.get(Chat, user_id, with_for_update=True))
+            if shared
+            else None
+        )
         profile, cart = await locked_cart(db, user_id, expected)
-        candidate = await current_candidate(db, profile, cart)
+        candidate = await current_candidate(db, profile, cart, limits)
         if not candidate.items:
             raise Refusal(
                 "EMPTY_CART", "There are no items to preview.", "Add a dish first."
@@ -306,8 +350,15 @@ def placed(order):
     )
 
 
-async def place(user_id, command: Placement):
+async def place(user_id, command: Placement, *, shared=False):
     async with transaction(user_id) as db:
+        chat = None
+        if shared:
+            await db.execute(
+                insert(Chat).values(user_id=user_id).on_conflict_do_nothing()
+            )
+            chat = await db.get(Chat, user_id, with_for_update=True)
+        limits = chat_limits(chat) if shared else None
         profile, cart = await locked_cart(db, user_id)
         row = await db.scalar(
             select(Preview)
@@ -345,7 +396,7 @@ async def place(user_id, command: Placement):
             or profile.revision != row.profile_revision
         ):
             raise stale
-        candidate = await current_candidate(db, profile, cart)
+        candidate = await current_candidate(db, profile, cart, limits)
         at = rules.now()
         if at >= row.expires_at:
             raise Refusal(
@@ -398,7 +449,62 @@ async def place(user_id, command: Placement):
         cart.version += 1
         cart.restaurant_id = None
         cart.constraints = {}
+        if chat:
+            chat.state = {"order": placed(order).model_dump(mode="json")}
         return placed(order)
+
+
+def receipt(order, items, timeline, remaining):
+    return Receipt(
+        order_id=order.id,
+        restaurant_id=order.restaurant_id,
+        total_inr=order.total_paise / 100,
+        items=[line(d.dish_id, d.name, d.quantity, d.unit_paise) for d in items],
+        timeline=timeline,
+        status=timeline[-1].status,
+        minutes_left=remaining,
+    )
+
+
+async def history(user_id, status, limit, offset):
+    async with transaction(user_id) as db:
+        at = rules.now()
+        query = (
+            select(Order, Restaurant.name)
+            .outerjoin(Restaurant, Restaurant.id == Order.restaurant_id)
+            .where(Order.user_id == user_id)
+            .order_by(Order.placed_at.desc(), Order.id.desc())
+        )
+        if status == "cancelled":
+            query = query.where(Order.cancelled_at.is_not(None))
+        elif status in {"active", "delivered"}:
+            query = query.where(
+                Order.cancelled_at.is_(None),
+                Order.delivery_at > at
+                if status == "active"
+                else Order.delivery_at <= at,
+            )
+        page = (await db.execute(query.offset(offset).limit(limit + 1))).all()
+        lines = {order.id: [] for order, _ in page[:limit]}
+        if lines:
+            items = await db.scalars(
+                select(OrderItem)
+                .where(OrderItem.order_id.in_(lines.keys()))
+                .order_by(OrderItem.dish_id)
+            )
+            for item in items:
+                lines[item.order_id].append(item)
+        return {
+            "has_more": len(page) > limit,
+            "orders": [
+                receipt(order, lines[order.id], *rules.progress(order, at)).model_dump()
+                | {
+                    "restaurant": name or order.restaurant_id,
+                    "placed_at": order.placed_at,
+                }
+                for order, name in page[:limit]
+            ],
+        }
 
 
 async def track(user_id, order_id=None, *, cancel=False):
@@ -429,12 +535,4 @@ async def track(user_id, order_id=None, *, cancel=False):
             .where(OrderItem.order_id == order.id)
             .order_by(OrderItem.dish_id)
         )
-        return Receipt(
-            order_id=order.id,
-            restaurant_id=order.restaurant_id,
-            total_inr=order.total_paise / 100,
-            items=[line(d.dish_id, d.name, d.quantity, d.unit_paise) for d in rows],
-            timeline=timeline,
-            status=timeline[-1].status,
-            minutes_left=remaining,
-        )
+        return receipt(order, rows, timeline, remaining)
