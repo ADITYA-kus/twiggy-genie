@@ -8,6 +8,12 @@ Search for food, edit a cart and track a simulated order from the [website](http
 
 ![Menu with dish prices and filters](docs/demo-27/catalogue.jpg)
 
+## System architecture
+
+![The web app and MCP assistants share Python commerce services and PostgreSQL. Genie uses the same eight MCP tools as external clients.](docs/architecture.svg)
+
+[Open the full diagram](docs/architecture.svg) · [Read how checkout works](ARCHITECTURE.md#cart-and-approval)
+
 ## Try an order
 
 1. Choose **Create your profile**. Use a unique email such as `review-12345@example.com`, a temporary password of at least eight characters and a fictional address. No inbox verification is required.

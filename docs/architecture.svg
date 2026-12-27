@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" width="1200" height="740" role="img" aria-labelledby="title desc">
+  <title id="title">Twiggy Genie | How a simulated order works</title>
+  <desc id="desc">The browser uses FastAPI for menu actions and chat. Genie calls an optional model and uses the same eight MCP tools as external assistants. Both routes share Python commerce services and PostgreSQL. Checkout requires a current quote and explicit approval, twice above ₹2,000.</desc>
+  <defs>
+    <linearGradient id="banner"><stop stop-color="#1b385f"/><stop offset="1" stop-color="#245fea"/></linearGradient>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#295ed6"/></marker>
+    <marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#07845b"/></marker>
+    <marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#ce3843"/></marker>
+    <marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#bc650b"/></marker>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;text-anchor:middle;fill:#16345c;font-size:18px}
+      .heading{font-size:27px;font-weight:700;fill:white}
+      .label{font-size:15px;letter-spacing:1.6px;font-weight:700;fill:#546a89}
+      .node{fill:#edf3ff;stroke:#3167e4;stroke-width:2.4}
+      .name{font-size:21px;font-weight:700}
+      .note{font-size:16px;fill:#445d7d}
+      .link{fill:none;stroke:#295ed6;stroke-width:2.6;marker-end:url(#blue)}
+      .flow{fill:none;stroke:#bc650b;stroke-width:2.2;marker-end:url(#amber)}
+      .step{fill:#fff1cb;stroke:#e19125;stroke-width:1.6}
+      .brown{fill:#873e09;font-weight:700}
+      .detail{fill:#874a12;font-size:16px}
+      .key{text-anchor:start;font-size:17px}
+    </style>
+  </defs>
+  <rect width="1200" height="740" rx="16" fill="#f8fafc"/>
+  <path d="M16 0H1184Q1200 0 1200 16V72H0V16Q0 0 16 0" fill="url(#banner)"/>
+  <text class="heading" x="600" y="46">Twiggy Genie · How a simulated order works</text>
+  <text class="label" x="132" y="112">CLIENTS &amp; MODEL</text>
+  <text class="label" x="416" y="112">PYTHON BACKEND</text>
+  <text class="label" x="754" y="112">SHARED LOGIC</text>
+  <text class="label" x="1060" y="112">DATA &amp; OUTCOMES</text>
+
+  <rect class="node" x="28" y="167" width="208" height="94" rx="13"/>
+  <text class="name" x="132" y="204">Next.js web app</text>
+  <text class="note" x="132" y="233">Menu, chat and orders</text>
+  <rect class="node" x="308" y="167" width="216" height="94" rx="13"/>
+  <text class="name" x="416" y="204">FastAPI</text>
+  <text class="note" x="416" y="233">Session cookie</text>
+  <path class="link" d="M237 214H305"/>
+  <path class="link" stroke-dasharray="6 5" d="M416 165V146H132V164"/>
+  <text class="note" x="274" y="139">Chat and tracking via SSE</text>
+  <path class="link" d="M525 214H591"/>
+  <text class="note" x="558" y="204">REST</text>
+
+  <rect class="node" x="28" y="318" width="208" height="94" rx="13"/>
+  <text class="name" x="132" y="355">Optional model</text>
+  <text class="note" x="132" y="384">Intent and replies</text>
+  <rect class="node" x="308" y="318" width="216" height="94" rx="13"/>
+  <text class="name" x="416" y="355">Genie</text>
+  <text class="note" x="416" y="384">Chat and tool calls</text>
+  <path class="link" marker-start="url(#blue)" d="M239 365H305"/>
+  <path class="link" d="M416 262V315"/>
+  <text class="note" x="449" y="294">Chat</text>
+
+  <rect class="node" x="28" y="469" width="208" height="94" rx="13"/>
+  <text class="name" x="132" y="506">MCP assistant</text>
+  <text class="note" x="132" y="535">Codex or another client</text>
+  <rect class="node" x="308" y="469" width="216" height="94" rx="13"/>
+  <text class="name" x="416" y="506">MCP server</text>
+  <text class="note" x="416" y="535">8 tools at /mcp</text>
+  <path class="link" d="M237 516H305"/>
+  <path class="link" d="M416 413V466"/>
+  <path class="link" d="M525 516H591"/>
+  <text class="note" x="272" y="505">HTTP</text>
+  <text class="note" x="457" y="446">MCP</text>
+
+  <rect x="594" y="137" width="320" height="440" rx="16" stroke="#df850e" stroke-width="2.6" fill="#fffbeb"/>
+  <text class="name brown" x="754" y="172">Commerce services</text>
+  <rect class="step" x="610" y="190" width="288" height="72" rx="9"/>
+  <text class="brown" x="754" y="219">1. Search the menu</text>
+  <text class="detail" x="754" y="243">Hours, diet, allergens and ETA</text>
+  <path class="flow" d="M754 263V286"/>
+  <rect class="step" x="610" y="289" width="288" height="72" rx="9"/>
+  <text class="brown" x="754" y="318">2. Update the cart</text>
+  <text class="detail" x="754" y="342">One restaurant, within budget</text>
+  <path class="flow" d="M754 362V385"/>
+  <rect class="step" x="610" y="388" width="288" height="72" rx="9"/>
+  <text class="brown" x="754" y="417">3. Preview the order</text>
+  <text class="detail" x="754" y="441">Quote valid for five minutes</text>
+  <path class="flow" d="M754 461V484"/>
+  <rect class="step" x="610" y="487" width="288" height="72" rx="9"/>
+  <text class="brown" x="754" y="516">4. Confirm checkout</text>
+  <text class="detail" x="754" y="540">Two approvals above ₹2,000</text>
+
+  <rect class="node" x="948" y="167" width="224" height="115" rx="13"/>
+  <text class="name" x="1060" y="202">PostgreSQL</text>
+  <text class="note" x="1060" y="230">Profiles, menu, carts</text>
+  <text class="note" x="1060" y="253">and order history</text>
+  <path class="link" style="stroke-width:1.8" marker-start="url(#blue)" d="M917 226H945"/>
+  <rect x="948" y="342" width="224" height="110" rx="13" fill="#fff2f2" stroke="#ce3843" stroke-width="2" stroke-dasharray="7 5"/>
+  <text class="name" x="1060" y="377" style="fill:#a42131">Stale quote</text>
+  <text x="1060" y="405" style="fill:#962637;font-size:16px">Preview again after</text>
+  <text x="1060" y="428" style="fill:#962637;font-size:16px">an edit or expiry</text>
+  <path d="M899 510H930V397H945" stroke="#ce3843" stroke-dasharray="6 4" stroke-width="2.4" fill="none" marker-end="url(#red)"/>
+  <rect x="948" y="485" width="224" height="88" rx="13" fill="#def9eb" stroke="#07845b" stroke-width="2.2"/>
+  <text class="name" x="1060" y="521" style="fill:#066542">Order placed</text>
+  <text x="1060" y="549" style="fill:#066542;font-size:16px">Track or cancel early</text>
+  <path d="M899 530H945" stroke="#07845b" stroke-width="2.6" marker-end="url(#green)"/>
+
+  <rect x="28" y="607" width="1144" height="106" rx="13" fill="#fff" stroke="#d3deec" stroke-width="1.6"/>
+  <rect class="node" x="53" y="631" width="18" height="18" rx="4"/>
+  <text class="key" x="85" y="646">A browser session and an MCP token for the same account share one cart and order history.</text>
+  <rect class="step" x="53" y="670" width="18" height="18" rx="4"/>
+  <text class="key" x="85" y="685">The client asks for approval. The server checks the quote and applies the same limits to both routes.</text>
+</svg>
