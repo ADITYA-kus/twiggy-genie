@@ -20,6 +20,31 @@ The [API](backend/app/api/) authenticates browser requests with a session cookie
 
 The [MCP server](backend/app/mcp_server/) accepts bearer tokens. An account token shares the browser user's profile, cart and order history. An evaluation token belongs to a new user. The server derives ownership from the credential. PostgreSQL row policies restrict access to the current owner during each transaction.
 
+## Data model
+
+The [SQLAlchemy models](backend/app/db/models.py) define 12 PostgreSQL tables. The diagram follows their foreign keys. A user can have one current cart and many past orders.
+
+```mermaid
+erDiagram
+    users ||--o| profiles : has
+    users ||--o{ api_tokens : owns
+    users ||--o| chats : maintains
+    users ||--o{ chat_turns : sends
+    users ||--o| carts : owns
+    restaurants ||--o{ dishes : offers
+    restaurants |o--o{ carts : supplies
+    carts ||--o{ cart_items : contains
+    dishes ||--o{ cart_items : identifies
+    carts ||--o{ order_previews : generates
+    order_previews ||--o| orders : authorizes
+    users ||--o{ orders : places
+    orders ||--|{ order_items : contains
+```
+
+- **Cart edits.** Each cart line uses the pair `(user_id, dish_id)` as its key. An empty cart can have no restaurant. Adding the first dish selects one.
+- **Approval.** Each preview records the cart version, profile revision, quoted items and expiry. A partial unique index allows one active preview per user. The unique `orders.preview_id` prevents two orders from the same approval.
+- **Receipts.** Order lines store the dish name, quantity and unit price in paise at checkout. Later menu changes leave the original receipt intact.
+
 ## Finding a dish
 
 [Genie](backend/app/genie/) interprets requests in English or Hinglish. The model can suggest a search or cart edit. [Commerce services](backend/app/services/) check the request against the catalogue and profile before changing the cart. Raw dish descriptions stay out of the model prompt.
@@ -41,6 +66,15 @@ The [MCP server](backend/app/mcp_server/) accepts bearer tokens. An account toke
 The simulator calculates status from stored UTC timestamps. Orders progress from placed to accepted, preparing, out for delivery and delivered. Cancellation is allowed only while placed or accepted.
 
 The browser uses server-sent events for chat and delivery updates. It can resume tracking after a reload. MCP clients call `track_order`. **My Orders** shows the full history. A reorder checks current prices and restrictions and needs fresh approval.
+
+## Design trade-offs
+
+| Decision | Benefit | Cost |
+|---|---|---|
+| Genie calls the same MCP tools as external assistants | Both clients exercise the same checkout rules and error handling. | Each tool call adds an HTTP round trip and requires a short-lived credential. |
+| Stream browser updates with server-sent events | The browser can reconnect and resume tracking after a refresh. | Updates flow one way. Edits and approvals need separate requests, and the proxy must forward events without buffering. |
+| Calculate delivery progress from stored timestamps | Tracking survives restarts without a background worker. | The simulation cannot reflect traffic or courier delays. |
+| Run the app and database on one host | A small deployment needs fewer services to operate. | A host outage takes both offline. Adding workers also requires shared rate limits. |
 
 ## Hosting
 

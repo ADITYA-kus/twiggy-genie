@@ -14,6 +14,18 @@ Search for food, edit a cart and track a simulated order from the [website](http
 
 [Open the full diagram](docs/architecture.svg) · [Read how checkout works](ARCHITECTURE.md#cart-and-approval)
 
+## Feature status
+
+| Feature | Status | What you can try |
+|---|---|---|
+| Accounts and menu | Available | Set a diet, allergens and budget. Filter dishes by cuisine, price or delivery time. |
+| Genie chat | Available | Ask in English or Hinglish, edit quantities and inspect tool calls. Streamed model replies require a configured provider. |
+| MCP | Available | Use [all eight tools](#connect-an-mcp-client) and share a cart with the website through the same account. |
+| Checkout | Simulated | Review a five-minute quote. Totals above ₹2,000 require a second approval. |
+| Delivery and history | Simulated | Follow status updates, cancel before preparation or reorder at current prices. |
+
+The [40-case evaluation](docs/VERIFICATION.md) passed 34 cases. Six requests had no matching restaurant or dish and ended without an order.
+
 ## Try an order
 
 1. Choose **Create your profile**. Use a unique email such as `review-12345@example.com`, a temporary password of at least eight characters and a fictional address. No inbox verification is required.
@@ -72,8 +84,6 @@ Set-Location ..
 
 The Python tools require uv and Python 3.12 or 3.13. The catalogue has 120 restaurants and 3,000 dishes in six cities. Opening hours follow India time. Run the default Compose command to switch back to demo accounts.
 
-The [local evaluation](docs/VERIFICATION.md) passed **34 of 40** cases. Six requests had no matching restaurant or dish. All six ended without an order.
-
 ## Connect an MCP client
 
 Use Streamable HTTP at `https://16.4.15.238/mcp` or `http://127.0.0.1:8010/mcp`.
@@ -104,3 +114,9 @@ The examples below use the demo menu. For the official menu, use the IDs returne
 | `place_order` | `confirmation_id=<id>` | After explicit approval, an order ID or a second challenge |
 | `track_order` | `order_id=<id>` | Status, timeline, remaining minutes and saved line items |
 | `cancel_order` | `order_id=<id>` | Cancellation before preparation starts |
+
+## AI usage log
+
+- **21 Dec 2026** — Claude suggested the architecture. Codex helped build the Python API, web app and MCP tools. Tests checked that both clients applied the same cart rules.
+- **22–26 Dec** — Codex helped debug chat and checkout. Tests caught an ambiguous “haan?” being treated as approval. A [regression test](backend/tests/test_intent.py) now checks for clear consent.
+- **27 Dec** — Codex helped test mobile checkout and shared carts, rerun the [40 cases](docs/VERIFICATION.md) and edit the docs. The report includes all six failures.
